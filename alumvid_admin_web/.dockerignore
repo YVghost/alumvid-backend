@@ -6,3 +6,9 @@ build/
 integration_test/
 test/
 test_driver/
+
+.git/
+.env*
+*.local.*
+*.log
+node_modules/

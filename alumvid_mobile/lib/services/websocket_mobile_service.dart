@@ -1,3 +1,4 @@
+import 'package:alumvid_admin_web/shared/endpoint_config.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -23,28 +24,20 @@ class WebSocketMobileService {
 
   bool get isConnected => _isConnected;
 
-  void connect() {
+  Future<void> connect() async {
     _disconnectInternal();
 
     try {
-      final baseUrl = ApiService.baseUrl;
-      final uri = Uri.parse(baseUrl);
-      final wsScheme = uri.scheme == 'https' ? 'wss' : 'ws';
-      int wsPort = uri.port;
-      if (wsPort == 8085 || wsPort == 8080) {
-        wsPort =
-            8083; // Conexión directa a logistica-service para STOMP WebSocket
-      }
-      final wsUri = Uri.parse(
-        '$wsScheme://${uri.host}:$wsPort/ws-logistica/websocket',
-      );
+      final wsUri = EndpointConfig.websocket(ApiService.baseUrl, sockJs: true);
+      final token = await ApiService.getToken();
+      if (token == null) return;
 
       _channel = WebSocketChannel.connect(wsUri);
       _isConnected = true;
 
       // Frame STOMP CONNECT
-      const connectFrame =
-          'CONNECT\naccept-version:1.1,1.0\nheart-beat:10000,10000\n\n\x00';
+      final connectFrame =
+          'CONNECT\nAuthorization:Bearer $token\naccept-version:1.1,1.0\nheart-beat:10000,10000\n\n\x00';
       _channel?.sink.add(connectFrame);
 
       _subscription = _channel!.stream.listen(

@@ -17,6 +17,6 @@ Push-Location (Join-Path $taskRoot 'alumvid_admin_web')
 try {
     & flutter pub get
     if ($LASTEXITCODE -ne 0) { throw 'No se resolvieron las dependencias.' }
-    & flutter run -d $Device @defineArgs
+    & flutter run -d $Device --web-port=7357 @defineArgs
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar el panel web del administrador.' }
 } finally { Pop-Location }

@@ -1,0 +1,4 @@
+storePassword=REPLACE
+keyPassword=REPLACE
+keyAlias=alumvid
+storeFile=C:/private/alumvid-production.jks

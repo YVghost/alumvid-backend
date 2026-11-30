@@ -94,3 +94,8 @@ Las pruebas de instalación/login no registran entregas ni crean productos o ven
 - APK debug generado, instalado y abierto en `AlumVid_API35`; pantalla de login inspeccionada.
 
 Gradle 8.14, AGP 8.11.1 y Kotlin 2.2.20 siguen compilando, pero Flutter muestra avisos sobre sus minimos futuros. La migracion mayor a Gradle 9/AGP debe hacerse por separado y no se forzo durante esta preparacion. Las pruebas anteriores no certifican camara/GPS reales ni una entrega fisica.
+
+
+## Preparacion de produccion Hostinger/Coolify
+
+Ver [firma y comandos APK/AAB](../docs/DEPLOYMENT.md#android-y-firma). API_BASE_URL=https://api.mateovghost.com, WEB_BASE_URL=https://app.mateovghost.com, WS_BASE_URL=wss://api.mateovghost.com. HTTP local se conserva solo en debug; release exige HTTPS y key.properties privado del propietario. Tokens nativos usan FlutterSecureStorage. No usar una APK debug como entrega de produccion.

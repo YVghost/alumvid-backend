@@ -1,3 +1,4 @@
+import '../shared/endpoint_config.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -41,18 +42,13 @@ class WebSocketService {
 
     try {
       final host = await ApiService.getBaseHost();
-      String baseWs = host
-          .replaceFirst('http://', 'ws://')
-          .replaceFirst('https://', 'wss://');
-      // Redirigir hacia el microservicio de logistica que aloja el broker WebSocket (puerto 8083)
-      baseWs = baseWs.replaceAll(RegExp(r':(8080|8085)'), ':8083');
-      final wsUri = Uri.parse('$baseWs/ws-logistica');
+      final wsUri = EndpointConfig.websocket(host);
 
       _channel = WebSocketChannel.connect(wsUri);
       _isConnected = true;
 
       // Enviar frame de conexion STOMP
-      _sendStompConnect();
+      await _sendStompConnect();
 
       _subscription = _channel!.stream.listen(
         (data) {
@@ -76,9 +72,11 @@ class WebSocketService {
     _iniciarPollingFallback();
   }
 
-  void _sendStompConnect() {
-    const connectFrame =
-        'CONNECT\naccept-version:1.1,1.0\nheart-beat:10000,10000\n\n\x00';
+  Future<void> _sendStompConnect() async {
+    final token = await ApiService.getToken();
+    if (token == null) return;
+    final connectFrame =
+        'CONNECT\nAuthorization:Bearer $token\naccept-version:1.1,1.0\nheart-beat:10000,10000\n\n\x00';
     _channel?.sink.add(connectFrame);
   }
 

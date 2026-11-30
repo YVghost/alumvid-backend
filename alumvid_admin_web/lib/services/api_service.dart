@@ -1,3 +1,5 @@
+import '../shared/endpoint_config.dart';
+import '../shared/token_storage.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -22,14 +24,24 @@ class ApiService {
 
   // Obtiene el host base (configurable en settings o automatico)
   static Future<String> getBaseHost() async {
-    const configured = String.fromEnvironment('API_HOST');
-    if (configured.isNotEmpty) {
-      return configured.replaceFirst(RegExp(r'/+$'), '');
-    }
     final prefs = await SharedPreferences.getInstance();
     final customHost = prefs.getString(_prefHostKey);
-    if (customHost != null && customHost.trim().isNotEmpty) {
-      return customHost.trim();
+    if (customHost != null &&
+        customHost.trim().isNotEmpty &&
+        !(kIsWeb && EndpointConfig.production)) {
+      return EndpointConfig.origin(
+        customHost,
+        requireTls: EndpointConfig.production,
+      );
+    }
+    const explicit = String.fromEnvironment('API_BASE_URL');
+    const legacy = String.fromEnvironment('API_HOST');
+    const configured = explicit != '' ? explicit : legacy;
+    if (configured.isNotEmpty) {
+      return EndpointConfig.origin(
+        configured,
+        requireTls: EndpointConfig.production,
+      );
     }
 
     // Panel web: se sirve detras del proxy que expone el gateway en el mismo
@@ -48,7 +60,14 @@ class ApiService {
 
   static Future<void> setBaseHost(String host) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefHostKey, host.trim());
+    if (host.trim().isEmpty) {
+      await prefs.remove(_prefHostKey);
+      return;
+    }
+    await prefs.setString(
+      _prefHostKey,
+      EndpointConfig.origin(host, requireTls: EndpointConfig.production),
+    );
   }
 
   static Future<String> getApiBase() async {
@@ -56,15 +75,23 @@ class ApiService {
     return '$host/api/v1';
   }
 
-  static Future<String?> getToken() async {
+  static Future<void> setToken(String token) =>
+      TokenStorage.write(_prefTokenKey, token);
+
+  static Future<void> clearLocalSession() async {
+    await TokenStorage.delete(_prefTokenKey);
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_prefTokenKey);
+    await prefs.remove(_prefUserKey);
+  }
+
+  static Future<String?> getToken() async {
+    return TokenStorage.read(_prefTokenKey);
   }
 
   static Future<AppUser?> getCurrentUser() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_prefUserKey);
-    final token = prefs.getString(_prefTokenKey);
+    final token = await getToken();
     if (raw != null && token != null && token.isNotEmpty) {
       try {
         final host = await getBaseHost();
@@ -138,8 +165,15 @@ class ApiService {
       }
 
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefTokenKey, token.toString());
-      await prefs.setString(_prefUserKey, jsonEncode(data));
+      await TokenStorage.write(_prefTokenKey, token.toString());
+      await prefs.setString(
+        _prefUserKey,
+        jsonEncode(
+          Map<String, dynamic>.from(data)
+            ..remove('token')
+            ..remove('accessToken'),
+        ),
+      );
 
       return user;
     } else {
@@ -173,7 +207,7 @@ class ApiService {
       );
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefTokenKey);
+    await TokenStorage.delete(_prefTokenKey);
     await prefs.remove(_prefUserKey);
   }
 
@@ -187,7 +221,7 @@ class ApiService {
           .timeout(const Duration(seconds: 4));
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefTokenKey);
+    await TokenStorage.delete(_prefTokenKey);
     await prefs.remove(_prefUserKey);
   }
 

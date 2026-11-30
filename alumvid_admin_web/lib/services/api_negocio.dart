@@ -72,6 +72,7 @@ class Api {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return text.isEmpty ? null : jsonDecode(text);
     }
+    if (res.statusCode == 401) await ApiService.clearLocalSession();
     var mensaje = switch (res.statusCode) {
       401 => 'Tu sesión venció. Vuelve a iniciar sesión.',
       403 => 'No tienes permisos para esta operación.',

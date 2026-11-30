@@ -1,3 +1,5 @@
+import 'package:alumvid_admin_web/shared/endpoint_config.dart';
+import 'package:alumvid_admin_web/shared/token_storage.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -9,19 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ApiService {
   static String? _serverOverride;
   static String normalizeServer(String input) {
-    final uri = Uri.tryParse(input.trim());
-    if (uri == null ||
-        !['http', 'https'].contains(uri.scheme) ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        !['', '/', '/api/v1', '/api/v1/'].contains(uri.path)) {
-      throw const FormatException(
-        'Usa una dirección como http://192.168.1.10:8080',
-      );
-    }
-    return uri.replace(path: '/api/v1').toString();
+    return '${EndpointConfig.origin(input, requireTls: kReleaseMode)}/api/v1';
   }
 
   static Future<void> initialize() async {
@@ -106,9 +96,9 @@ class ApiService {
     }
 
     for (final prefijo in prefijos) {
-      final candidatos = [for (var i = 1; i < 255; i++) '$prefijo.$i']
-          .where((h) => !propias.contains(h))
-          .toList();
+      final candidatos = [
+        for (var i = 1; i < 255; i++) '$prefijo.$i',
+      ].where((h) => !propias.contains(h)).toList();
       const lote = 48;
       for (var i = 0; i < candidatos.length; i += lote) {
         final grupo = candidatos.skip(i).take(lote).toList();
@@ -132,8 +122,11 @@ class ApiService {
   static String get baseUrl {
     if (_serverOverride != null) return _serverOverride!;
     const configured = String.fromEnvironment('API_BASE_URL');
+    if (kReleaseMode && configured.isEmpty) {
+      throw StateError('Release requires HTTPS API_BASE_URL');
+    }
     if (configured.isNotEmpty) {
-      return configured.replaceFirst(RegExp(r'/+$'), '');
+      return normalizeServer(configured);
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8080/api/v1';
@@ -142,8 +135,7 @@ class ApiService {
   }
 
   static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('auth_token');
+    return TokenStorage.read('auth_token');
   }
 
   static Future<String?> getDriverId() async {
@@ -187,7 +179,7 @@ class ApiService {
           data['email'] ??
           (data['user'] != null ? data['user']['email'] : email);
 
-      await prefs.setString('auth_token', token.toString());
+      await TokenStorage.write('auth_token', token.toString());
       await prefs.setString('driver_id', driverId.toString());
       await prefs.setString('driver_name', driverName.toString());
       await prefs.setString('driver_email', driverEmail.toString());
@@ -429,7 +421,8 @@ class ApiService {
           throw Exception(err['message']);
         }
       } catch (e) {
-        if (e is! FormatException && !e.toString().contains('FormatException')) {
+        if (e is! FormatException &&
+            !e.toString().contains('FormatException')) {
           rethrow;
         }
       }
@@ -461,7 +454,8 @@ class ApiService {
           throw Exception(err['message']);
         }
       } catch (e) {
-        if (e is! FormatException && !e.toString().contains('FormatException')) {
+        if (e is! FormatException &&
+            !e.toString().contains('FormatException')) {
           rethrow;
         }
       }
@@ -583,7 +577,7 @@ class ApiService {
 
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    final token = await getToken();
     try {
       if (token != null && token.isNotEmpty) {
         await http
@@ -599,6 +593,8 @@ class ApiService {
         'No se pudo revocar la sesion remota; se borro la sesion local.',
       );
     } finally {
+      await TokenStorage.delete('auth_token');
+      await TokenStorage.delete('admin_auth_token');
       for (final key in [
         'auth_token',
         'driver_id',

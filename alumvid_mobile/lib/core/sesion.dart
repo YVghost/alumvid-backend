@@ -10,7 +10,6 @@ import '../services/api_service.dart';
 
 /// Claves con las que el paquete del administrador guarda su sesión.
 /// La app móvil las rellena al iniciar sesión para reutilizar su API.
-const _kAdminToken = 'admin_auth_token';
 const _kAdminUser = 'admin_user_data';
 
 /// Módulos de la app. Los roles permitidos replican las reglas del backend
@@ -152,8 +151,15 @@ class Sesion {
   static Future<Sesion> establecer(Map<String, dynamic> datos) async {
     final token = (datos['token'] ?? datos['accessToken'] ?? '').toString();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kAdminToken, token);
-    await prefs.setString(_kAdminUser, jsonEncode(datos));
+    await adm.ApiService.setToken(token);
+    await prefs.setString(
+      _kAdminUser,
+      jsonEncode(
+        Map<String, dynamic>.from(datos)
+          ..remove('token')
+          ..remove('accessToken'),
+      ),
+    );
     await adm.ApiService.setBaseHost(_hostDesdeBaseUrl());
     final user = AppUser.fromJson(
       datos['roles'] == null && datos['user'] is Map
@@ -167,7 +173,7 @@ class Sesion {
   static Future<Sesion?> restaurar() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_kAdminUser);
-    if (raw == null || prefs.getString('auth_token') == null) return null;
+    if (raw == null || await ApiService.getToken() == null) return null;
     await adm.ApiService.setBaseHost(_hostDesdeBaseUrl());
     final user = await adm.ApiService.getCurrentUser();
     if (user == null || user.mustChangePassword || !user.active) return null;
