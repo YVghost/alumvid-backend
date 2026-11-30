@@ -56,7 +56,7 @@ public class LogisticaSecurity {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(API + "/health", "/ws-logistica/**", "/ws-telemetria/**", "/actuator/health").permitAll()
+                        .requestMatchers(API + "/health", "/ws-logistica/**", "/ws-telemetria/**", "/actuator/health", "/actuator/health/**").permitAll()
                         // Operación del chofer en ruta (la propiedad se valida en el controlador).
                         .requestMatchers(HttpMethod.GET, API + "/choferes/*/rutas", API + "/choferes/*/despachos-hoy", API + "/rutas/*").hasAnyRole("ADMINISTRADOR", "BODEGUERO", "CHOFER")
                         .requestMatchers(HttpMethod.POST, API + "/despachos/*/aceptar-inicio", API + "/despachos/*/cancelar",

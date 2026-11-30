@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @RestController
 @RequestMapping("/api/v1/logistica")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
+
 public class LogisticaController {
 
     private final LogisticaService logisticaService;

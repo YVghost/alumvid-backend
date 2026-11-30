@@ -13,6 +13,14 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+    private final StompAuthorization authorization;
+    private final String[] origins;
+    public WebSocketConfig(StompAuthorization authorization, @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:${CORS_ALLOWED_ORIGINS:http://localhost:8090,http://localhost:7357}}") String origins) {
+        this.authorization=authorization;
+        this.origins=java.util.Arrays.stream(origins.split(",")).map(String::trim).toArray(String[]::new);
+    }
+    @Override public void configureClientInboundChannel(org.springframework.messaging.simp.config.ChannelRegistration registration) {registration.interceptors(authorization);}
+
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
@@ -26,10 +34,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Endpoint WebSocket principal con soporte SockJS para navegadores y conexion pura para apps moviles
         registry.addEndpoint("/ws-logistica")
-                .setAllowedOriginPatterns("*")
+                .setAllowedOrigins(origins)
                 .withSockJS();
 
         registry.addEndpoint("/ws-logistica")
-                .setAllowedOriginPatterns("*");
+                .setAllowedOrigins(origins);
     }
 }

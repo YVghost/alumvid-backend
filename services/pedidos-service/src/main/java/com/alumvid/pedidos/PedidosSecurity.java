@@ -32,7 +32,7 @@ class PedidosSecurity {
             }
         };
         return http.csrf(c->c.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a->a.requestMatchers("/actuator/health").permitAll()
+            .authorizeHttpRequests(a->a.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/pedidos/deliveries/pending","/api/pedidos/orders/*","/api/pedidos/shipments/*/items").hasAnyRole("ADMINISTRADOR","VENDEDOR","BODEGUERO","CHOFER")
                 .requestMatchers("/api/pedidos/orders/*/shipments","/api/pedidos/shipments/*/release").hasAnyRole("ADMINISTRADOR","BODEGUERO","CHOFER")
                 .requestMatchers(HttpMethod.GET,"/api/**").hasAnyRole("ADMINISTRADOR","VENDEDOR","BODEGUERO")

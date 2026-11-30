@@ -29,6 +29,8 @@ import java.util.*;
 @Configuration
 @EnableWebSecurity
 public class Security {
+    @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:8090,http://localhost:7357}")
+    private String allowedOrigins;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -62,7 +64,7 @@ public class Security {
             }))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
-                    "/actuator/health",
+                    "/actuator/health", "/actuator/health/**",
                     "/api/auth/login",
                     "/api/v1/auth/login"
                 ).permitAll()
@@ -76,10 +78,10 @@ public class Security {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
+        config.setAllowCredentials(false);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

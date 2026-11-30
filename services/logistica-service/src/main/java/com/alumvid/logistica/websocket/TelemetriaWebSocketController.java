@@ -20,11 +20,14 @@ public class TelemetriaWebSocketController {
     private final SimpMessagingTemplate messagingTemplate;
 
     @MessageMapping("/telemetria/enviar")
-    public void recibirYRetransmitirTelemetria(@Payload TelemetriaGpsPayload payload) {
+    public void recibirYRetransmitirTelemetria(@Payload TelemetriaGpsPayload payload, java.security.Principal principal) {
         if (payload == null || payload.getDespachoId() == null) {
             return;
         }
 
+        if (!(principal instanceof org.springframework.security.core.Authentication authentication)
+                || !(authentication.getPrincipal() instanceof com.alumvid.logistica.security.AuthClient.Identity actor)) return;
+        if (!actor.admin()) {payload.setChoferId(actor.id());payload.setChoferNombre(actor.fullName());}
         // Si no viene timestamp, asignar el timestamp del servidor
         if (payload.getTimestamp() == null) {
             payload.setTimestamp(System.currentTimeMillis());

@@ -46,8 +46,8 @@ class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneral(Exception e) {
         return ResponseEntity.internalServerError().body(Map.of(
-            "error", e.getMessage() != null ? e.getMessage() : "Error interno del servidor",
-            "message", e.getMessage() != null ? e.getMessage() : "Error interno del servidor",
+            "error", "Error interno del servidor",
+            "message", "Error interno del servidor",
             "status", 500
         ));
     }
