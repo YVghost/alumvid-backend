@@ -61,3 +61,12 @@ entrega-pruebas/*.local.*
 # Credenciales locales
 .env.external
 .env.*.local
+
+# Production secrets and signing material
+.env.production
+**/key.properties
+*.jks
+*.keystore
+backups/
+**/*.dump
+**/*.dump.sha256

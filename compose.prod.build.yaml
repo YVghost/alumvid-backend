@@ -1,0 +1,30 @@
+services:
+  usuarios-service:
+    build:
+      context: ./services/usuarios-service
+  inventario-service:
+    build:
+      context: ./services/inventario-service
+  retazos-service:
+    build:
+      context: ./services/retazos-service
+  pedidos-service:
+    build:
+      context: ./services/pedidos-service
+  ubicaciones-service:
+    build:
+      context: ./services/ubicaciones-service
+  logistica-service:
+    build:
+      context: ./services/logistica-service
+  gateway-service:
+    build:
+      context: ./services/gateway-service
+  admin-web:
+    build:
+      context: ./alumvid_admin_web
+      args:
+        API_BASE_URL: ${API_BASE_URL:?Required HTTPS API_BASE_URL}
+        WEB_BASE_URL: ${WEB_BASE_URL:?Required HTTPS WEB_BASE_URL}
+        WS_BASE_URL: ${WS_BASE_URL:?Required WSS WS_BASE_URL}
+      target: production

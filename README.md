@@ -1,3 +1,5 @@
+> Preparacion Hostinger/Coolify: [guia de produccion](docs/DEPLOYMENT.md), [variables](docs/ENVIRONMENT_VARIABLES.md), [seguridad](docs/SECURITY.md) y [checklist](docs/PRODUCTION_CHECKLIST.md). Desarrollo local conserva compose.yaml; produccion usa compose.prod.yaml.
+
 # Plataforma Integral AlumVid
 
 [Guia de inicio y apagado seguro](README_INICIO_Y_APAGADO.md): abrir el emulador, ejecutar la app y cerrar el entorno conservando los datos.

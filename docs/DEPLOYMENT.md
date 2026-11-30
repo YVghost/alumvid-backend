@@ -1,0 +1,112 @@
+# Despliegue AlumVid en Hostinger / Coolify
+
+Rama de preparacion: `feat/production-deployment`. Este procedimiento no se ha ejecutado en la VPS. Ubuntu 24.04, KVM 2, 2 vCPU, 8 GiB, 100 GB; confirmar swap de 2 GB. No requiere Terraform/Azure, otro gateway ni desktop.
+
+## Arquitectura y versiones verificadas
+
+Java 21, Spring Boot 3.4.3, Spring Cloud 2024.0.0, Gateway MVC (no WebFlux), PostgreSQL 16/PostGIS 3.4. Siete JVM independientes; seis esquemas comparten una base. Usuarios, inventario, retazos, pedidos y ubicaciones ya usan Flyway. Logistica conserva Hibernate update en desarrollo y usa Flyway idempotente + Hibernate validate en prod. El nuevo frontend SI existe: Flutter/Dart, `alumvid_admin_web`, SDK Dart declarado ^3.11.1. Su Dockerfile conserva Flutter 3.44.0; el SDK local de verificacion puede ser posterior. El panel es solo administradores; Android consume los mismos contratos por rol.
+
+```mermaid
+flowchart LR
+  A[Android HTTPS / WSS] --> CF[Cloudflare]
+  B[Navegador] --> CF
+  CF --> T[Traefik de Coolify]
+  T --> W[Frontend estatico :8080]
+  T --> G[Gateway MVC :8080]
+  G --> U[Usuarios :8081]
+  G --> I[Inventario :8082]
+  G --> L[Logistica :8083]
+  G --> R[Retazos :8084]
+  G --> P[Pedidos :8085]
+  G --> X[Ubicaciones :8086]
+  U & I & L & R & P & X --> DB[(PostgreSQL / PostGIS privado)]
+```
+
+En prod solo gateway y web se conectan a `edge` (red externa `coolify`, configurable). Las JVM y PostGIS se comunican por `private`, interna. Logistica tiene red `egress` para Google Maps. No hay puertos publicados al host. Coolify controla Traefik y certificados: no se incluye otro reverse proxy para la API. El nginx web solo sirve archivos. El gateway existente incorpora un relay WebSocket dentro de su JVM; no se crea otro gateway ni se cambia Spring Cloud. STOMP exige Authorization en CONNECT.
+
+## Imagenes fuera de la VPS
+
+1. Ejecutar workflow `Production checks` y resolver fallos.
+2. Ejecutar manualmente `Build production images (manual)` desde esta rama. `publish=false` construye; `publish=true` publica un conjunto completo de ocho imagenes. No despliega. Se publica `sha-<SHA completo>` y, opcionalmente, una version `vX.Y.Z`. No se publican imagenes por PR.
+3. En Coolify configurar credenciales de GHCR (usuario + token con read:packages; para paquete privado conceder acceso al repositorio). El GITHUB_TOKEN de Actions solo publica durante ese job; no usarlo como secreto permanente de la VPS.
+4. Establecer IMAGE_REGISTRY=ghcr.io/yvghost/alumvid-backend e IMAGE_TAG=sha-<SHA completo>. Usar siempre el mismo tag para todo el conjunto. Se construye el conjunto completo solo por solicitud manual para evitar tags SHA con imagenes faltantes. Cache por componente y concurrencia 2. No hay CI de despliegue.
+
+## Preparar Coolify
+
+- Crear proyecto AlumVid y entorno Production en el servidor conectado. Conectar GitHub; rama `feat/production-deployment`; Base Directory `/`; recurso Docker Compose; archivo `/compose.prod.yaml`.
+- Configurar las variables de `.env.production.example` como runtime; no copiar `.env` de desarrollo. Ver [tabla de variables](ENVIRONMENT_VARIABLES.md).
+- Crear una vez un volumen vacio de produccion, sin reutilizar ni borrar el volumen local: `docker volume create alumvid_production_pg_data`. Es una instruccion para el operador, no una accion realizada. POSTGRES_VOLUME debe apuntar al mismo volumen en cada redeploy. Si hay datos previos, respaldar y restaurar primero en una base de ensayo.
+- La red externa `coolify` normalmente existe. Confirmar con `docker network inspect coolify` y ajustar COOLIFY_NETWORK si la instalacion utiliza otra. El Compose no fija nombres de contenedores ni nombres de proyecto.
+- Configurar dominio SOLO para `gateway-service`, URL `https://api.mateovghost.com`, puerto interno **8080**, y `admin-web`, URL `https://app.mateovghost.com`, puerto interno **8080**. No asignar dominio ni public port a PostGIS o JVM internas. Revisar el Compose generado por Coolify: no agregar puertos ni conectar componentes internos al proxy. No activar conexion global de todas las redes.
+- Mantener automatic deploy apagado. Desplegar despues de revisar imagenes, secretos, backups y DNS. Primer arranque puede tardar varios minutos; healthchecks tienen 120 segundos de gracia. Asegurar espacio para imagenes y backup antes de actualizar.
+
+Comandos equivalentes en la VPS, una vez autorizados y con Docker/Coolify ya configurados:
+
+```bash
+cp .env.production.example .env.production
+chmod 600 .env.production
+# Completar todos los valores y confirmar IMAGE_TAG existente en GHCR.
+docker compose --env-file .env.production -f compose.prod.yaml config --quiet
+docker compose --env-file .env.production -f compose.prod.yaml pull
+docker compose --env-file .env.production -f compose.prod.yaml up -d --no-build --wait --wait-timeout 300
+docker compose --env-file .env.production -f compose.prod.yaml ps
+docker compose --env-file .env.production -f compose.prod.yaml logs --tail 100 gateway-service logistica-service
+```
+
+Alternativa desde fuente: `docker compose --env-file .env.production -f compose.prod.yaml -f compose.prod.build.yaml build` y luego `up -d --no-build`. Evitar compilar todas las JVM en paralelo en la VPS. El camino recomendado es GHCR. Al cambiar dominios del frontend, reconstruir la imagen con los argumentos API_BASE_URL, WEB_BASE_URL y WS_BASE_URL antes de publicarla.
+
+## Cloudflare y firewall (operador, no aplicado)
+
+Registros A `api`, `app`, `deploy` -> `2.24.71.200`; no agregar AAAA sin IPv6 real. El dominio de Coolify es `https://deploy.mateovghost.com`. Inicialmente usar DNS only cuando haga falta emitir/verificar Let's Encrypt en Coolify; validar HTTPS directo y luego activar proxy segun la configuracion elegida. SSL/TLS **Full (strict)**; nunca Flexible. Mantener WebSockets habilitado. Excluir `/api/*`, `/ws-*`, Authorization y respuestas privadas de reglas Cache Everything; no cachear login, datos ni errores. No imponer desafios JavaScript a llamadas de Android. Proteger el panel deploy con MFA y restriccion de acceso/IP o Cloudflare Access configurado para operadores, sin aplicar ese login interactivo a la API movil.
+
+Puertos de entrada: 22 restringido a administracion; 80 y 443 para Traefik/certificados. Los puertos administrativos temporales de Coolify deben cerrarse tras validar acceso por dominio, segun su version. No abrir 5432/5433 ni 8081-8086. Confirmar tanto UFW como reglas Docker: publicar un puerto Docker puede eludir reglas UFW. No se modifico firewall ni DNS desde este trabajo.
+
+## Verificacion y monitorizacion
+
+- `https://api.mateovghost.com/actuator/health`, `/actuator/health/readiness`, `/platform-info`; nunca exponer detalles ni otros actuators.
+- Autenticacion `/api/v1/auth/login`, GET `/api/v1/auth/me`; probar 401 sin token, 403 de rol y cambio de password temporal.
+- Probar preflight desde app.mateovghost.com y rechazo desde otro origen, Android sin Origin y WSS con CONNECT autenticado. Preservar endpoints en [integracion](FRONTEND_INTEGRATION.md).
+- Probar pedidos -> preparacion -> entrega, cancelaciones/retazos y rutas con cuentas ficticias. No realizar estas pruebas contra datos reales.
+- `docker stats --no-stream`, `docker compose ... ps`, `docker inspect` para Health/RestartCount/OOMKilled. Compose no reinicia por marcar unhealthy: restart unless-stopped actua si el proceso sale. La caida temporal de una dependencia no debe matar todas las JVM.
+- Uptime Kuma se puede instalar posteriormente fuera de AlumVid para comprobar HTTPS y avisar; no se incluye en este Compose. Readiness incluye dependencias por servicio; liveness de Actuator solo verifica el proceso. No usar readiness para un bucle externo de reinicio.
+
+## Backup, restauracion y persistencia
+
+```bash
+bash scripts/production/backup.sh /ruta/privada/backups
+bash scripts/production/verify-backup.sh /ruta/privada/backups/archivo.dump
+bash scripts/production/check-persistence.sh
+```
+
+Los scripts usan PRODUCTION_ENV_FILE si no se emplea `.env.production`. En Coolify exportar tambien PRODUCTION_PROJECT_NAME con el proyecto Compose real (consultar la etiqueta com.docker.compose.project de sus contenedores); no asumir que sea el nombre de la carpeta. Estos parametros solo seleccionan el stack y no crean ni renombran recursos. Backup custom pg_dump + SHA256 + lectura de tabla del archivo. Un checksum no demuestra que pueda restaurarse: ensayar regularmente en PostGIS 16 aislado, restaurar con pg_restore --no-owner --exit-on-error --single-transaction, comprobar tablas/PostGIS y flujos, y registrar resultados. Copiar respaldos cifrados fuera de la VPS (otro proveedor/almacen autorizado); guardar llave de cifrado por separado, rotar retencion y probar descarga. No se instalo cron ni almacenamiento externo. Definir frecuencia y RPO/RTO antes de empleados.
+
+Para recuperacion real: detener escrituras/aplicaciones; obtener backup fresco; ejecutar `bash scripts/production/restore.sh archivo.dump`. El script exige escribir **RESTORE ALUMVID**, verifica archivo y reemplaza objetos usando una transaccion. Nunca ejecutar sin comprender la perdida de cambios posteriores al backup. No borra volumen. No usar `docker compose down -v`, volume prune ni create-drop.
+
+Actualizar: backup -> tag SHA probado -> editar IMAGE_TAG en Coolify -> pull/redeploy -> health/CORS/login/WSS -> revisar recursos. Rollback: seleccionar el tag anterior completo, mantener volumen y validar compatibilidad. **Retroceder imagen no revierte migraciones**; si una migracion es incompatible, aplicar correccion hacia adelante o restauracion ensayada con aprobacion. No editar checksums de migraciones publicadas. La migracion V2 agrega idempotentemente las columnas comerciales que antes generaba Hibernate y amplia direccion_texto sin borrar datos. La migracion V1 de logistica es idempotente; baseline-on-migrate=0 permite adoptarla en esquema existente y despues Hibernate validate falla si hay incompatibilidades.
+
+## Android y firma
+
+No se modifica infraestructura desktop. Configuracion compartida: [variables](ENVIRONMENT_VARIABLES.md).
+
+```powershell
+. .\scripts\mobile-env.ps1
+cd alumvid_mobile
+flutter pub get
+flutter analyze
+flutter test
+# APK de desarrollo local; HTTP solo en debug:
+flutter build apk --debug
+# Desarrollo apuntando al servidor publico:
+flutter build apk --debug --dart-define=API_BASE_URL=https://api.mateovghost.com --dart-define=WEB_BASE_URL=https://app.mateovghost.com --dart-define=WS_BASE_URL=wss://api.mateovghost.com
+# Produccion: requiere android/key.properties y keystore privada propia.
+flutter build apk --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://api.mateovghost.com --dart-define=WEB_BASE_URL=https://app.mateovghost.com --dart-define=WS_BASE_URL=wss://api.mateovghost.com
+flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://api.mateovghost.com --dart-define=WEB_BASE_URL=https://app.mateovghost.com --dart-define=WS_BASE_URL=wss://api.mateovghost.com
+```
+
+Copiar `android/key.properties.example` a `android/key.properties` y completar storeFile, storePassword, keyAlias, keyPassword con una clave del propietario. No se genero keystore. Respaldarla de forma segura; no perderla ni subirla a Git. Release falla explicitamente si falta esta configuracion, nunca usa debug signing. HTTP esta prohibido en el manifest release y en validacion Dart; debug mantiene 10.0.2.2 y LAN. No se deshabilita TLS. No es posible declarar una APK firmada de produccion validada sin esa clave.
+
+Claves cliente de Maps, si se usan, deben restringirse a paquete `com.alumvid.mobile` y SHA de firma Android o dominio web; usar una clave backend separada con APIs/IP de VPS restringidas. La geolocalizacion actual solicita permisos en primer plano; no se promete seguimiento Android fiable con app cerrada: validar politica/permisos de segundo plano en un telefono real antes de operacion.
+
+Referencias oficiales: [Coolify Compose](https://coolify.io/docs/applications/builds/docker-compose), [redes](https://coolify.io/docs/core/networking-in-coolify), [STOMP con token](https://docs.spring.io/spring-framework/reference/web/websocket/stomp/authentication-token-based.html), [firma Android](https://docs.flutter.dev/deployment/android), [Cloudflare Full strict](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/).
+
+Para desarrollo web directo, scripts/iniciar-admin.ps1 usa puerto 7357 incluido en CORS local. Si cambia el puerto/origen local, configurar CORS_ALLOWED_ORIGINS; nunca usar wildcard en produccion. El nginx de desarrollo elimina Origin solo en su proxy de mismo origen; el servidor estatico de produccion no tiene ese proxy.

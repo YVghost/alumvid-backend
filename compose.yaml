@@ -202,6 +202,7 @@ services:
   admin-web:
     build:
       context: ./alumvid_admin_web
+      target: development
       args:
         GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
     container_name: alumvid-admin-web
