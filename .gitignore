@@ -59,6 +59,6 @@ entrega-pruebas/windows/
 entrega-pruebas/*.zip
 entrega-pruebas/*.local.*
 
-# Credenciales de bases externas y Railway
+# Credenciales locales
 .env.external
 .env.*.local
