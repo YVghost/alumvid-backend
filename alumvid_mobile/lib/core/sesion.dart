@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:alumvid_admin_desktop/models/user.dart';
-import 'package:alumvid_admin_desktop/services/api_service.dart' as adm;
-import 'package:alumvid_admin_desktop/shared/permisos.dart';
+import 'package:alumvid_admin_web/models/user.dart';
+import 'package:alumvid_admin_web/services/api_service.dart' as adm;
+import 'package:alumvid_admin_web/shared/permisos.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

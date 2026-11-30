@@ -1,4 +1,4 @@
-import 'package:alumvid_admin_desktop/models/user.dart';
+import 'package:alumvid_admin_web/models/user.dart';
 import 'package:alumvid_mobile/core/sesion.dart';
 import 'package:alumvid_mobile/screens/home_shell.dart';
 import 'package:alumvid_mobile/theme/app_theme.dart';

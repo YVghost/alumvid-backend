@@ -9,8 +9,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:alumvid_admin_desktop/services/api_negocio.dart';
-import 'package:alumvid_admin_desktop/services/api_service.dart' as adm;
+import 'package:alumvid_admin_web/services/api_negocio.dart';
+import 'package:alumvid_admin_web/services/api_service.dart' as adm;
 import 'package:alumvid_mobile/core/sesion.dart';
 import 'package:alumvid_mobile/services/api_service.dart';
 import 'package:flutter_test/flutter_test.dart';

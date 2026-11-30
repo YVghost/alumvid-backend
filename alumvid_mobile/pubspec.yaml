@@ -45,8 +45,8 @@ dependencies:
   web_socket_channel: ^3.0.3
   url_launcher: ^6.3.3
   # Modelos y API compartidos con el administrador de escritorio (misma información).
-  alumvid_admin_desktop:
-    path: ../alumvid_admin_desktop
+  alumvid_admin_web:
+    path: ../alumvid_admin_web
 
 dev_dependencies:
   flutter_test:

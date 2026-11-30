@@ -1,7 +1,7 @@
-import 'package:alumvid_admin_desktop/shared/tema.dart';
+import 'package:alumvid_admin_web/shared/tema.dart';
 import 'package:flutter/material.dart';
 
-export 'package:alumvid_admin_desktop/shared/tema.dart';
+export 'package:alumvid_admin_web/shared/tema.dart';
 
 /// Tema de la app móvil: el mismo de escritorio (paquete compartido).
 class AppTheme {

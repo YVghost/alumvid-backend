@@ -24,7 +24,7 @@ Si modificaste el código de los servicios y necesitas reconstruir sus imágenes
 docker compose -f compose.yaml up -d --build
 ```
 
-Gestión: desde la app de Windows (`abrir_admin_windows.bat`) o la app Android. Ya no hay portales web.
+Gestión: desde el panel web del administrador en `http://localhost:8090` (`abrir_admin_web.bat`) o la app Android.
 
 Los contenedores con estado `starting` pueden necesitar unos segundos para quedar `healthy`.
 
@@ -158,8 +158,8 @@ Los contenedores se recrean usando el volumen conservado. No necesitas reinstala
 - Si Flutter no ve el emulador, espera a que arranque y revisa `adb devices` y `flutter devices`.
 - Las rutas locales y las limitaciones funcionales de la app están en [alumvid_mobile/README.md](alumvid_mobile/README.md).
 
-## Administrador nativo de Windows
+## Panel web del administrador
 
-Abrir `alumvid_admin_desktop\build\windows\x64\runner\Release\alumvid_admin_desktop.exe` después de iniciar Docker. Para ejecutarlo en desarrollo, usar `.\scripts\iniciar-admin.ps1`. Los requisitos C++ y el Modo de desarrollador ya están configurados en este equipo.
+Después de iniciar Docker, abrir `http://localhost:8090` en el navegador (o `abrir_admin_web.bat`). Lo sirve el contenedor `admin-web`; desde otro equipo de la misma red usar `http://<IP-de-la-PC>:8090`. Para ejecutarlo en desarrollo con Flutter, usar `.\scripts\iniciar-admin.ps1` (abre Chrome).
 
-Antes de apagar, cerrar sesión en el administrador y cerrar su ventana. Si se ejecutó con Flutter, pulsar `q` en su terminal. Después cerrar el móvil/emulador y detener Docker como se indica arriba. Cerrar el administrador no detiene los servicios ni PostgreSQL.
+Antes de apagar, cerrar sesión en el administrador y cerrar la pestaña del navegador. Si se ejecutó con Flutter, pulsar `q` en su terminal. Después cerrar el móvil/emulador y detener Docker como se indica arriba. Cerrar el administrador no detiene los servicios ni PostgreSQL.
