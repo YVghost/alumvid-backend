@@ -1,5 +1,5 @@
-import 'package:alumvid_admin_desktop/shared/tema.dart';
-import 'package:alumvid_admin_desktop/shared/ui.dart';
+import 'package:alumvid_admin_web/shared/tema.dart';
+import 'package:alumvid_admin_web/shared/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,0 +1,8 @@
+build/
+.dart_tool/
+.idea/
+.vscode/
+*.iml
+integration_test/
+test/
+test_driver/

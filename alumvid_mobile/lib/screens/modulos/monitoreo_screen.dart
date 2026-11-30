@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:alumvid_admin_desktop/models/telemetria.dart';
-import 'package:alumvid_admin_desktop/modulos/rutas/ruta_detalle.dart';
-import 'package:alumvid_admin_desktop/modulos/rutas/rutas_modulo.dart';
-import 'package:alumvid_admin_desktop/services/api_negocio.dart';
-import 'package:alumvid_admin_desktop/services/api_service.dart' as adm;
-import 'package:alumvid_admin_desktop/shared/mapa_selector.dart';
-import 'package:alumvid_admin_desktop/shared/permisos.dart';
+import 'package:alumvid_admin_web/models/telemetria.dart';
+import 'package:alumvid_admin_web/modulos/rutas/ruta_detalle.dart';
+import 'package:alumvid_admin_web/modulos/rutas/rutas_modulo.dart';
+import 'package:alumvid_admin_web/services/api_negocio.dart';
+import 'package:alumvid_admin_web/services/api_service.dart' as adm;
+import 'package:alumvid_admin_web/shared/mapa_selector.dart';
+import 'package:alumvid_admin_web/shared/permisos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';

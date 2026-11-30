@@ -199,6 +199,19 @@ services:
       logistica-service:
         condition: service_started
 
+  admin-web:
+    build:
+      context: ./alumvid_admin_web
+      args:
+        GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    container_name: alumvid-admin-web
+    restart: on-failure
+    ports:
+      - "${ADMIN_WEB_PORT:-8090}:80"
+    depends_on:
+      gateway-service:
+        condition: service_healthy
+
 volumes:
   alumvid_pg_data:
     name: alumvid_pg_data

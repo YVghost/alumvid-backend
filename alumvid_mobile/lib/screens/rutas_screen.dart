@@ -1,4 +1,4 @@
-import 'package:alumvid_admin_desktop/shared/tema.dart';
+import 'package:alumvid_admin_web/shared/tema.dart';
 
 import 'dart:async';
 

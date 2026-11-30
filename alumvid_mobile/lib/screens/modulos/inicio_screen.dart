@@ -1,7 +1,7 @@
-import 'package:alumvid_admin_desktop/models/pedido_comercial.dart';
-import 'package:alumvid_admin_desktop/models/producto.dart';
-import 'package:alumvid_admin_desktop/models/ruta.dart';
-import 'package:alumvid_admin_desktop/services/api_service.dart' as adm;
+import 'package:alumvid_admin_web/models/pedido_comercial.dart';
+import 'package:alumvid_admin_web/models/producto.dart';
+import 'package:alumvid_admin_web/models/ruta.dart';
+import 'package:alumvid_admin_web/services/api_service.dart' as adm;
 import 'package:flutter/material.dart';
 
 import '../../core/sesion.dart';

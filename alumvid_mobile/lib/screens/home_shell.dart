@@ -7,13 +7,13 @@ import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
 import 'login_screen.dart';
 
-import 'package:alumvid_admin_desktop/modulos/bodega/bodega_modulo.dart';
-import 'package:alumvid_admin_desktop/modulos/inventario/inventario_modulo.dart';
-import 'package:alumvid_admin_desktop/modulos/pedidos/pedidos_modulo.dart';
-import 'package:alumvid_admin_desktop/modulos/piezas/piezas_modulo.dart';
-import 'package:alumvid_admin_desktop/modulos/rutas/rutas_modulo.dart';
-import 'package:alumvid_admin_desktop/modulos/usuarios/cambiar_clave.dart';
-import 'package:alumvid_admin_desktop/modulos/usuarios/usuarios_modulo.dart';
+import 'package:alumvid_admin_web/modulos/bodega/bodega_modulo.dart';
+import 'package:alumvid_admin_web/modulos/inventario/inventario_modulo.dart';
+import 'package:alumvid_admin_web/modulos/pedidos/pedidos_modulo.dart';
+import 'package:alumvid_admin_web/modulos/piezas/piezas_modulo.dart';
+import 'package:alumvid_admin_web/modulos/rutas/rutas_modulo.dart';
+import 'package:alumvid_admin_web/modulos/usuarios/cambiar_clave.dart';
+import 'package:alumvid_admin_web/modulos/usuarios/usuarios_modulo.dart';
 
 import 'modulos/inicio_screen.dart';
 import 'modulos/monitoreo_screen.dart';

@@ -9,7 +9,7 @@
 
 ## Estado actual
 
-Esta versión usa siete servicios Spring Boot independientes, PostgreSQL con PostGIS y aplicaciones Flutter para Android y Windows. Se conservan los módulos compartidos, las validaciones de Ecuador y las entregas gestionadas desde pedidos. Ya no hay paneles web administrativos.
+Esta versión usa siete servicios Spring Boot independientes, PostgreSQL con PostGIS y dos aplicaciones Flutter: la app móvil Android (choferes y operación) y el panel web del administrador. Se conservan los módulos compartidos, las validaciones de Ecuador y las entregas gestionadas desde pedidos.
 
 - [Paquetes y datos para pruebas manuales](entrega-pruebas/README.md).
 - [Inicio y apagado local](README_INICIO_Y_APAGADO.md).
@@ -22,10 +22,11 @@ Completar `.env` usando `.env.example` sin reemplazar las credenciales de una ba
 docker compose -f compose.yaml up -d --build
 ```
 
-El gateway está en `http://localhost:8080`. En un teléfono real usar la IP de la PC y la misma red Wi-Fi. Los accesos al sistema usan las cuentas de la base seleccionada; el principal se configura con `MASTER_IDENTIFICATION` y `MASTER_PASSWORD`. No publicar `.env` ni `entrega-pruebas/CREDENCIALES.local.md`.
+El gateway está en `http://localhost:8080` y el panel web del administrador en `http://localhost:8090`. En un teléfono real usar la IP de la PC y la misma red Wi-Fi. Los accesos al sistema usan las cuentas de la base seleccionada; el principal se configura con `MASTER_IDENTIFICATION` y `MASTER_PASSWORD`. No publicar `.env` ni `entrega-pruebas/CREDENCIALES.local.md`.
 
 | Servicio | Puerto local |
 |---|---:|
+| Panel web admin | 8090 |
 | Gateway | 8080 |
 | Usuarios | 8081 |
 | Inventario | 8082 |
@@ -44,24 +45,21 @@ Los paquetes se generan sin subir binarios ni secretos al historial Git:
 ```powershell
 cd alumvid_mobile
 flutter build apk --release
-cd ../alumvid_admin_desktop
-flutter build windows --release
 cd ..
 ```
 
-- Android: `entrega-pruebas/android/AlumVid.apk`.
-- Windows: `entrega-pruebas/windows/AlumVidAdmin/alumvid_admin_desktop.exe` y `entrega-pruebas/AlumVidAdmin-Windows.zip`.
-- Configurar la IP local del backend desde el login. Para el teléfono, usar la misma red Wi-Fi que la PC.
+- Android: `entrega-pruebas/android/AlumVid.apk`. Configurar la IP local del backend desde el login; el teléfono debe estar en la misma red Wi-Fi que la PC.
+- Panel web del administrador: lo compila y sirve el contenedor `admin-web` de `compose.yaml` (`http://localhost:8090`, o `http://<IP-de-la-PC>:8090` desde otro equipo de la red). Para desarrollo con recarga en caliente: `.\scripts\iniciar-admin.ps1` (abre Chrome contra el gateway 8080). Detalles en [alumvid_admin_web/README.md](alumvid_admin_web/README.md).
 
 ## Verificaciones
 
 ```powershell
 . .\scripts\mobile-env.ps1
 .\scripts\test-all.ps1
-.\scripts\test-admin-windows.ps1
+.\scripts\test-admin-web.ps1
 ```
 
-Las pruebas nativas necesitan Windows y sus herramientas C++. El backend local de pruebas debe estar levantado.
+La prueba web del administrador necesita Chrome y `chromedriver` en el PATH. El backend local de pruebas debe estar levantado.
 
 ## Ramas
 

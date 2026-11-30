@@ -1,1 +1,1 @@
-export 'package:alumvid_admin_desktop/shared/ui.dart';
+export 'package:alumvid_admin_web/shared/ui.dart';
