@@ -27,9 +27,9 @@ En prod solo gateway y web se conectan a `edge` (red externa `coolify`, configur
 ## Imagenes fuera de la VPS
 
 1. Ejecutar workflow `Production checks` y resolver fallos.
-2. Ejecutar manualmente `Build production images (manual)` desde esta rama. `publish=false` construye; `publish=true` publica un conjunto completo de ocho imagenes. No despliega. Se publica `sha-<SHA completo>` y, opcionalmente, una version `vX.Y.Z`. No se publican imagenes por PR.
+2. Hacer push a `feat/production-deployment`: el workflow `Build and publish production images` construye y publica automaticamente el conjunto completo de ocho imagenes en runners GitHub `ubuntu-latest`. Tambien conserva ejecucion manual: `publish=false` solo construye y `publish=true` publica. No despliega en Coolify. Se publica `sha-<SHA completo>` y, opcionalmente, una version `vX.Y.Z`. No se publican imagenes por PR.
 3. En Coolify configurar credenciales de GHCR (usuario + token con read:packages; para paquete privado conceder acceso al repositorio). El GITHUB_TOKEN de Actions solo publica durante ese job; no usarlo como secreto permanente de la VPS.
-4. Establecer IMAGE_REGISTRY=ghcr.io/yvghost/alumvid-backend e IMAGE_TAG=sha-<SHA completo>. Usar siempre el mismo tag para todo el conjunto. Se construye el conjunto completo solo por solicitud manual para evitar tags SHA con imagenes faltantes. Cache por componente y concurrencia 2. No hay CI de despliegue.
+4. Establecer IMAGE_REGISTRY=ghcr.io/yvghost/alumvid-backend e IMAGE_TAG=sha-<SHA completo>. Usar siempre el mismo tag para todo el conjunto. Se construye el conjunto completo en cada push de esta rama, sin filtros de rutas, para evitar tags SHA con imagenes faltantes. Cache por componente y concurrencia 2. No hay CI de despliegue. El job final verify-publication comprueba las ocho imagenes en GHCR antes de anunciar el tag listo para Coolify.
 
 ## Preparar Coolify
 
@@ -122,3 +122,21 @@ La unica red externa es edge, con `${COOLIFY_NETWORK:-coolify}`: tiene el format
 En Coolify seleccionar /compose.prod.yaml, volver a cargar el Compose desde esta rama despues de publicar el commit y revisar Persistent Storage antes de Deploy. Esta correccion solo se comprometio localmente si no se autorizo push. init.sql debe estar disponible en el checkout de la raiz; solo se ejecuta al inicializar una base vacia, no vuelve a crear ni reinicia datos en un volumen existente.
 
 `python scripts/production/validate-compose.py` valida ambos modos con valores ficticios, nombres externos sin interpolar y rechazo individual de secretos faltantes. No crea ni elimina volumenes. La carga efectiva en la version instalada de Coolify y el despliegue externo quedan a cargo del operador.
+
+
+## Activar GitHub Actions desde esta rama
+
+Los workflows estan en `.github/workflows/`. La publicacion responde a push de `feat/production-deployment`, sin necesidad de merge a main. El boton de workflow_dispatch puede no aparecer mientras el workflow no este en la rama predeterminada; el evento push evita depender de ese boton. Ver [eventos de GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).
+
+```powershell
+git push origin feat/production-deployment
+# Tag exacto del commit publicado:
+$sha = git rev-parse HEAD
+Write-Output "IMAGE_TAG=sha-$sha"
+```
+
+Esperar a que las ocho entradas de la matriz terminen correctamente; despues poner ese IMAGE_TAG comun en Coolify. Un push no significa que las imagenes ya esten disponibles. No usar el tag de un commit posterior sin esperar a su propia publicacion. El SHA identifica la version; no se publica latest. No reutilizar un SHA para otro codigo/configuracion; para una version nueva hacer un commit nuevo. GHCR no impone por si solo una politica general de tags inmutables: no sobrescribir manualmente esos tags. Cada imagen lleva tambien la etiqueta OCI de revision/source.
+
+Registro comun: `ghcr.io/yvghost/alumvid-backend`. Componentes: usuarios-service, inventario-service, retazos-service, pedidos-service, ubicaciones-service, logistica-service, gateway-service, admin-web. Publicacion con GITHUB_TOKEN: contents:read y packages:write solo en el job de imagenes; no se necesita un PAT ni secretos de la VPS. Si Actions esta deshabilitado o una politica de la organizacion impide publicar paquetes, habilitarlo/revisar permisos en GitHub. Los paquetes privados requieren acceso de lectura de GHCR en Coolify.
+
+Frontend push: API_BASE_URL=https://api.mateovghost.com, WEB_BASE_URL=https://app.mateovghost.com, WS_BASE_URL=wss://api.mateovghost.com. El target Docker production aplica APP_ENV=production. Solo son direcciones publicas; no se leen .env ni docs/.env.production en el workflow. Revisar el workflow y su resumen en https://github.com/YVghost/alumvid-backend/actions. No se usan runners self-hosted, SSH, webhooks de deploy ni llamadas a Coolify.

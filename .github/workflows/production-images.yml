@@ -1,5 +1,7 @@
-name: Build production images (manual)
+name: Build and publish production images
 on:
+  push:
+    branches: ['feat/production-deployment']
   workflow_dispatch:
     inputs:
       publish:
@@ -24,13 +26,18 @@ on:
         default: wss://api.mateovghost.com
 permissions:
   contents: read
+concurrency:
+  group: production-images-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   images:
+    if: github.repository == 'YVghost/alumvid-backend' && github.ref == 'refs/heads/feat/production-deployment'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       max-parallel: 2
       matrix:
         service: [usuarios, inventario, retazos, pedidos, ubicaciones, logistica, gateway, admin-web]
@@ -40,10 +47,21 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
           VERSION: ${{ inputs.version }}
+          API_BASE_URL: ${{ inputs.api_base_url || 'https://api.mateovghost.com' }}
+          WEB_BASE_URL: ${{ inputs.web_base_url || 'https://app.mateovghost.com' }}
+          WS_BASE_URL: ${{ inputs.ws_base_url || 'wss://api.mateovghost.com' }}
         shell: bash
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY,,}"
+          python3 - <<'PYVALIDATE'
+          import os
+          from urllib.parse import urlsplit
+          for key, scheme in [('API_BASE_URL', 'https'), ('WEB_BASE_URL', 'https'), ('WS_BASE_URL', 'wss')]:
+              u=urlsplit(os.environ[key])
+              if u.scheme!=scheme or not u.hostname or u.username or u.password or u.query or u.fragment or u.path not in ('','/'):
+                  raise SystemExit('Invalid public build origin: '+key)
+          PYVALIDATE
           image="$SERVICE-service"
           context="services/$image"
           target=""
@@ -56,8 +74,13 @@ jobs:
           echo "context=$context" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          {
+            echo "### $image"
+            echo "IMAGE_TAG=sha-$GITHUB_SHA"
+            echo "Registry: ghcr.io/$repo"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: docker/setup-buildx-action@v3
-      - if: inputs.publish
+      - if: github.event_name == 'push' || inputs.publish
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -68,14 +91,44 @@ jobs:
           context: ${{ steps.names.outputs.context }}
           target: ${{ steps.names.outputs.target }}
           platforms: linux/amd64
-          push: ${{ inputs.publish }}
+          push: ${{ github.event_name == 'push' || inputs.publish }}
           tags: ${{ steps.names.outputs.tags }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
-            API_BASE_URL=${{ inputs.api_base_url }}
-            WEB_BASE_URL=${{ inputs.web_base_url }}
-            WS_BASE_URL=${{ inputs.ws_base_url }}
+            API_BASE_URL=${{ inputs.api_base_url || 'https://api.mateovghost.com' }}
+            WEB_BASE_URL=${{ inputs.web_base_url || 'https://app.mateovghost.com' }}
+            WS_BASE_URL=${{ inputs.ws_base_url || 'wss://api.mateovghost.com' }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  verify-publication:
+    needs: images
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify all eight images and report Coolify tag
+        env:
+          REGISTRY: ghcr.io/yvghost/alumvid-backend
+          IMAGE_TAG: sha-${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for image in usuarios-service inventario-service retazos-service pedidos-service ubicaciones-service logistica-service gateway-service admin-web; do
+            docker buildx imagetools inspect "$REGISTRY/$image:$IMAGE_TAG" >/dev/null
+          done
+          {
+            echo "## Eight images published and verified"
+            echo "IMAGE_REGISTRY=$REGISTRY"
+            echo "IMAGE_TAG=$IMAGE_TAG"
+            echo "Configure this tag in Coolify only after this job succeeds. No deployment was performed."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -4,7 +4,7 @@
 
 Implementado exclusivamente en feat/production-deployment desde main actualizado 260aea7. El estado inicial estaba limpio; no se perdieron cambios del desarrollador. No hubo push, merge, acceso SSH ni cambios en VPS, Cloudflare o Coolify. El repositorio queda preparado para revision y primer despliegue autorizado; no se certifica produccion real antes de los pendientes externos.
 
-Se conservaron siete servicios Spring Boot y sus contratos, PostgreSQL/PostGIS y el frontend web ya existente. Se creo Compose independiente para imagenes precompiladas, alternativa desde fuente, perfiles prod, CORS estricto, relay WSS en gateway, autorizacion STOMP, tokens seguros, firma Android externa, workflows GHCR manuales y backups/restauracion verificables. La funcionalidad local conserva sus archivos Compose; se fija target development para el Dockerfile web y puerto de desarrollo 7357 para CORS.
+Se conservaron siete servicios Spring Boot y sus contratos, PostgreSQL/PostGIS y el frontend web ya existente. Se creo Compose independiente para imagenes precompiladas, alternativa desde fuente, perfiles prod, CORS estricto, relay WSS en gateway, autorizacion STOMP, tokens seguros, firma Android externa, workflows GHCR por push/manual y backups/restauracion verificables. La funcionalidad local conserva sus archivos Compose; se fija target development para el Dockerfile web y puerto de desarrollo 7357 para CORS.
 
 ## Arquitectura y hallazgos
 
@@ -22,7 +22,7 @@ Se mantuvieron defaults solo para desarrollo; prod tiene valores obligatorios y 
 - Compose usa volumen persistente pg_data administrado por Coolify y redes privadas; no publica puertos. Solo gateway/web estan en edge. La salida de Google se limita a red egress de logistica. No se aplica firewall automaticamente.
 - JVM: heap 256 MiB en servicios comunes y 384 en logistica; memoria nativa/metaspace/thread pool acotados. Los limites de contenedor dejan margen al SO y Coolify. No se fijan CPU excesivamente bajas.
 - DB: conserva Flyway existente; logistica adopta Flyway solo en prod y usa validate; no create-drop. Desarrollo conserva su comportamiento anterior.
-- GHCR: construccion y publicacion solo manuales; conjunto completo con tags SHA para que un despliegue no mezcle imagenes faltantes o versiones. CI de PR prueba sin permisos de publicar. Cache y concurrencia 2; sin despliegue automatico.
+- GHCR: construccion/publicacion por push de la rama feat/production-deployment, con ejecucion manual opcional; conjunto completo con tags SHA para que un despliegue no mezcle imagenes faltantes o versiones. CI de PR prueba sin permisos de publicar. Cache y concurrencia 2; sin despliegue automatico.
 - Tokens: FlutterSecureStorage 11.2.0 en nativo, sessionStorage en navegador. Nueva dependencia compatible con geolocator/Win32 actuales; no se migraron frameworks ni versiones mayores existentes. Se elimina token de snapshots de usuario.
 - La firma release de Android exige key.properties/keystore externa. No se generaron ni publicaron claves. El APK entregado aqui es DEBUG de pruebas, no una release de empleados.
 
@@ -207,3 +207,8 @@ Archivos existentes modificados:
 El nombre externo `${POSTGRES_VOLUME:?Required existing persistent volume}` fue rechazado durante la importacion. Se sustituyo por `pg_data: {}`, sin nombre externo ni dependencia de un volumen precreado. El montaje de datos, init.sql y PostGIS no cambian. Se retiro POSTGRES_VOLUME de la plantilla y del archivo privado local, sin modificar secretos.
 
 Backup y restore ya utilizan el servicio postgres-postgis y el proyecto real de Coolify, no el nombre fisico del volumen; siguen siendo compatibles. check-persistence ahora muestra el montaje real con Docker inspect (solo lectura). Se reviso la unica red externa: `${COOLIFY_NETWORK:-coolify}` usa sintaxis compatible. El validador local revisa nombres sin interpolar y mantiene comprobaciones de secretos obligatorios. Esta correccion no ejecuto migraciones ni elimino volumenes o datos; requiere publicar el commit y volver a cargar el Compose en Coolify para verificar su importacion real.
+
+
+## Actualizacion posterior: publicacion GHCR por push
+
+Se habilito push de feat/production-deployment para el workflow de ocho imagenes y verificacion final de publicacion, con runners GitHub ubuntu-latest y GITHUB_TOKEN de permisos contents:read/packages:write. Se mantienen ejecucion manual, tags SHA comunes, maximo dos builds simultaneos y ninguna accion de despliegue. Las URLs publicas del frontend tienen defaults para el evento push, donde no existen inputs manuales. Esta modificacion se valido localmente; la ejecucion/publicacion en GitHub solo ocurrira cuando el operador haga push. Los comentarios anteriores sobre publicacion exclusivamente manual describen la preparacion inicial y quedan sustituidos por esta politica de push autorizada.
