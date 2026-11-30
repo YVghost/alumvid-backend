@@ -4,7 +4,7 @@
 
 - [ ] Rotar claves Google historicas que sigan activas; no reutilizar secretos locales.
 - [ ] Completar variables obligatorias de Coolify y confirmar imagen/tag SHA completo en GHCR.
-- [ ] Confirmar red coolify y volumen persistente dedicado, sin puertos publicados internos.
+- [ ] Confirmar red coolify y volumen administrado pg_data en Persistent Storage; conservar el mismo recurso y montaje, sin puertos publicados internos.
 - [ ] Verificar DNS app/api/deploy, certificados y Full strict; no desafios para Android.
 - [ ] Revisar firewall/SSH/panel de Coolify y backups de datos existentes.
 

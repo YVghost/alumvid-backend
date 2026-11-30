@@ -19,7 +19,7 @@ Se mantuvieron defaults solo para desarrollo; prod tiene valores obligatorios y 
 ## Decisiones y limites
 
 - Infraestructura: 9 contenedores (7 JVM, DB y web). Traefik/Coolify/Cloudflare existentes no se incorporan al Compose.
-- Compose usa volumen externo estable y redes privadas; no publica puertos. Solo gateway/web estan en edge. La salida de Google se limita a red egress de logistica. No se aplica firewall automaticamente.
+- Compose usa volumen persistente pg_data administrado por Coolify y redes privadas; no publica puertos. Solo gateway/web estan en edge. La salida de Google se limita a red egress de logistica. No se aplica firewall automaticamente.
 - JVM: heap 256 MiB en servicios comunes y 384 en logistica; memoria nativa/metaspace/thread pool acotados. Los limites de contenedor dejan margen al SO y Coolify. No se fijan CPU excesivamente bajas.
 - DB: conserva Flyway existente; logistica adopta Flyway solo en prod y usa validate; no create-drop. Desarrollo conserva su comportamiento anterior.
 - GHCR: construccion y publicacion solo manuales; conjunto completo con tags SHA para que un despliegue no mezcle imagenes faltantes o versiones. CI de PR prueba sin permisos de publicar. Cache y concurrencia 2; sin despliegue automatico.
@@ -28,7 +28,7 @@ Se mantuvieron defaults solo para desarrollo; prod tiene valores obligatorios y 
 
 ## Variables y secretos del operador
 
-Ver [tabla completa](ENVIRONMENT_VARIABLES.md). Configurar en Coolify DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, JWT_EXPIRATION_HOURS, MASTER_IDENTIFICATION, MASTER_NAME, MASTER_PASSWORD, GOOGLE_MAPS_API_KEY, CORS_ALLOWED_ORIGINS, IMAGE_REGISTRY, IMAGE_TAG, POSTGRES_VOLUME y COOLIFY_NETWORK. Internamente los hostnames/puertos y SPRING_PROFILES_ACTIVE=prod quedan fijados por el Compose. Dominios Flutter son build args publicos, nunca secretos DB/JWT.
+Ver [tabla completa](ENVIRONMENT_VARIABLES.md). Configurar en Coolify DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, JWT_EXPIRATION_HOURS, MASTER_IDENTIFICATION, MASTER_NAME, MASTER_PASSWORD, GOOGLE_MAPS_API_KEY, CORS_ALLOWED_ORIGINS, IMAGE_REGISTRY, IMAGE_TAG y COOLIFY_NETWORK. Internamente los hostnames/puertos y SPRING_PROFILES_ACTIVE=prod quedan fijados por el Compose. Dominios Flutter son build args publicos, nunca secretos DB/JWT.
 
 Rotar claves Google historicas vigentes antes de desplegar; se encontraron coincidencias en 17 blobs historicos de 646 candidatos examinados, no 17 claves necesariamente distintas. No se reproducen valores. Generar secretos DB/master/JWT nuevos; no reutilizar defaults o credenciales de demo. El informe [SECURITY](SECURITY.md) enumera rutas, limites del escaneo y recomendaciones sobre otros tokens compartidos fuera de Git.
 
@@ -200,3 +200,10 @@ Archivos existentes modificados:
 - `services/usuarios-service/Dockerfile`
 - `services/usuarios-service/src/main/java/com/alumvid/usuarios/ApiError.java`
 - `services/usuarios-service/src/main/java/com/alumvid/usuarios/Security.java`
+
+
+## Correccion posterior: volumen administrado compatible con Coolify
+
+El nombre externo `${POSTGRES_VOLUME:?Required existing persistent volume}` fue rechazado durante la importacion. Se sustituyo por `pg_data: {}`, sin nombre externo ni dependencia de un volumen precreado. El montaje de datos, init.sql y PostGIS no cambian. Se retiro POSTGRES_VOLUME de la plantilla y del archivo privado local, sin modificar secretos.
+
+Backup y restore ya utilizan el servicio postgres-postgis y el proyecto real de Coolify, no el nombre fisico del volumen; siguen siendo compatibles. check-persistence ahora muestra el montaje real con Docker inspect (solo lectura). Se reviso la unica red externa: `${COOLIFY_NETWORK:-coolify}` usa sintaxis compatible. El validador local revisa nombres sin interpolar y mantiene comprobaciones de secretos obligatorios. Esta correccion no ejecuto migraciones ni elimino volumenes o datos; requiere publicar el commit y volver a cargar el Compose en Coolify para verificar su importacion real.

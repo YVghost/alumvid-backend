@@ -406,6 +406,5 @@ networks:
     external: true
     name: ${COOLIFY_NETWORK:-coolify}
 volumes:
-  pg_data:
-    external: true
-    name: ${POSTGRES_VOLUME:?Required existing persistent volume}
+  # Managed by Compose/Coolify; keep this key and the Coolify resource stable.
+  pg_data: {}

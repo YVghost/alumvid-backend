@@ -21,7 +21,7 @@ No cargar .env de desarrollo en la VPS. Copiar `.env.production.example` como re
 | AUTH/INVENTARIO/LOGISTICA/RETAZOS/PEDIDOS/UBICACIONES_SERVICE_URL | gateway | Fijadas | Hostnames DNS del Compose y puertos reales | Runtime Compose |
 | IMAGE_REGISTRY | Compose | Default GHCR repo | ghcr.io/yvghost/alumvid-backend; minusculas | Runtime despliegue, si |
 | IMAGE_TAG | Compose | Si | sha-<SHA completo> o version vX.Y.Z del conjunto completo | Runtime despliegue, si |
-| POSTGRES_VOLUME | Compose | Si | Volumen externo persistente creado/verificado una sola vez | Runtime despliegue, si |
+| pg_data (no es variable de entorno) | Compose/Coolify | Declarado en Compose | Volumen persistente administrado; nombre fisico visible en Persistent Storage | No configurar POSTGRES_VOLUME en el primer despliegue |
 | COOLIFY_NETWORK | Compose | Default coolify | Nombre de red externa existente | Runtime despliegue, si |
 | API_BASE_URL | Flutter web y Android | Si produccion | https://api.mateovghost.com; origen, sin /api/v1 | Build, si para build desde fuente |
 | WEB_BASE_URL | Flutter | Si produccion | https://app.mateovghost.com | Build |
