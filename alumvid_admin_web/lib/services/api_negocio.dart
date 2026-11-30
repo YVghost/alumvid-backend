@@ -15,7 +15,7 @@ class ApiError implements Exception {
 }
 
 /// Cliente de las operaciones de negocio (pedidos, logística, inventario,
-/// retazos y ubicaciones). Lo usan la app de escritorio y la app móvil.
+/// retazos y ubicaciones). Lo usan el panel web y la app móvil.
 /// Cada servicio hace solo lo suyo; aquí solo se llaman sus APIs.
 class Api {
   Api._();

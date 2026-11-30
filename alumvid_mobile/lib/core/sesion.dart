@@ -15,7 +15,7 @@ const _kAdminUser = 'admin_user_data';
 
 /// Módulos de la app. Los roles permitidos replican las reglas del backend
 /// (PedidosSecurity, InventorySecurity, RetazosSecurity, UbicacionesSecurity)
-/// y las del administrador de escritorio (logística y usuarios: solo ADMINISTRADOR).
+/// y las del panel web del administrador (logística y usuarios: solo ADMINISTRADOR).
 enum Modulo {
   inicio('Inicio', Icons.space_dashboard_outlined, Icons.space_dashboard, {
     'ADMINISTRADOR',
@@ -83,7 +83,7 @@ class Sesion {
 
   List<String> get roles => usuario.roles;
 
-  /// Reglas de cada módulo (compartidas con el escritorio).
+  /// Reglas de cada módulo (compartidas con el panel web).
   Permisos get permisos => Permisos(usuario);
   bool tiene(String rol) => roles.contains(rol);
   bool get esAdmin => tiene('ADMINISTRADOR');

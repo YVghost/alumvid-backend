@@ -1,6 +1,5 @@
 import 'package:alumvid_admin_web/models/retazo_pieza.dart';
 import 'package:alumvid_admin_web/models/pedido_comercial.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,8 +9,6 @@ import 'package:alumvid_admin_web/services/api_service.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test('El administrador usa gateway 8080', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     expect(await ApiService.getBaseHost(), 'http://localhost:8080');
   });
   test('Un host personalizado no se migra a otro puerto', () async {

@@ -50,7 +50,7 @@ Future<T?> abrirPanel<T>(
   );
 }
 
-/// Envuelve un módulo con el tema común (lo usa el escritorio, que tiene su propio tema).
+/// Envuelve un módulo con el tema común (lo usa el panel web, que tiene su propio tema).
 class ConTemaAlumVid extends StatelessWidget {
   const ConTemaAlumVid({super.key, required this.child});
   final Widget child;

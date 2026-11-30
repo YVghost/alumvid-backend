@@ -23,7 +23,7 @@ Eres mi asistente de gestión ágil. Necesito que actualices el espacio de Jira 
   - **Anthonny Jossue Mosquera Rivadeneira** (38 actividades asignadas: 6 épicas, 18 historias de usuario, 14 subtareas).
   - **Mateo Michael Ortega Vacas** (38 actividades asignadas: 5 épicas, 18 historias de usuario, 15 subtareas).
   - **Docente Guía:** Ing. Mario Salvador González Rodríguez.
-- **Arquitectura:** 7 servicios Java 21 / Spring Boot 3.4 (`gateway` 8080, `usuarios` 8081, `inventario` 8082, `logistica` 8083, `retazos` 8084, `pedidos` 8085, `ubicaciones` 8086) sobre PostgreSQL 16 + PostGIS 3.4; apps Flutter para Windows (administrador) y Android (todos los roles); despliegue objetivo en Railway.
+- **Arquitectura:** 7 servicios Java 21 / Spring Boot 3.4 (`gateway` 8080, `usuarios` 8081, `inventario` 8082, `logistica` 8083, `retazos` 8084, `pedidos` 8085, `ubicaciones` 8086) sobre PostgreSQL 16 + PostGIS 3.4; panel web del administrador (Flutter Web servido por nginx, adaptable a teléfono y computador) y app Android (todos los roles); despliegue objetivo en un VPS KVM de Hostinger con Docker Compose.
 - **Roles:** Administrador (y cuenta maestra), Vendedor, Bodeguero, Chofer.
 - **Metodología:** Scrum, sprints de 2 semanas. Sprints 1–9 terminados; Sprints 10–12 planificados.
 
@@ -39,9 +39,9 @@ Eres mi asistente de gestión ágil. Necesito que actualices el espacio de Jira 
 | EP-RUT | Rutas y logística | Hecho (Done) | Anthonny Mosquera | Rutas multi-destino, optimización Greedy + Google Routes, VRSP. |
 | EP-POD | Entrega e-PoD | En curso (In Progress) | Anthonny Mosquera | Foto, firma, GPS, auditoría de desviación y restricción de cámara en vivo. |
 | EP-MON | Monitoreo en tiempo real | Hecho (Done) | Anthonny Mosquera | Telemetría WebSocket y mapa de flota. |
-| EP-APP | Apps Windows y Android | Hecho (Done) | Anthonny Mosquera | Módulos por rol, detección del servidor. |
+| EP-APP | Panel web y app Android | Hecho (Done) | Anthonny Mosquera | Módulos por rol, detección del servidor, panel web adaptable con retazos integrados en inventario. |
 | EP-CAL | Calidad y pruebas | Por hacer (To Do) | Anthonny Mosquera | CI, cobertura, rendimiento, seguridad, UAT, ISO/IEC 25010. |
-| EP-DEP | Despliegue Railway | Por hacer (To Do) | Mateo Ortega | Publicación en la nube, variables, respaldos, distribución de apps. |
+| EP-DEP | Despliegue en VPS KVM de Hostinger | Por hacer (To Do) | Mateo Ortega | VPS Ubuntu con Docker Compose, dominio con HTTPS, variables, respaldos y distribución de la app Android. |
 
 ## 2. Sprints a crear o actualizar con fechas (12 Sprints)
 
@@ -57,9 +57,9 @@ Configura las fechas de inicio y vencimiento en todos los sprints para que ningu
 | SGCC Sprint 6 | 2026-09-28 a 2026-10-11 | App móvil y seguridad | App Flutter del chofer; JWT con jti, revocación, clave temporal, auditoría | Cerrado |
 | SGCC Sprint 7 | 2026-10-12 a 2026-10-25 | Pedidos, piezas y bodega | Servicios de retazos, pedidos y ubicaciones | Cerrado |
 | SGCC Sprint 8 | 2026-10-26 a 2026-11-08 | Optimización y tiempo real | Greedy + Google Routes, respaldo OSRM, VRSP, telemetría WebSocket | Cerrado |
-| SGCC Sprint 9 | 2026-11-09 a 2026-11-15 | Integración pedidos–logística y apps por rol | Despacho comercial transaccional, apps Windows/Android por rol, validación Ecuador | Cerrado |
+| SGCC Sprint 9 | 2026-11-09 a 2026-11-15 | Integración pedidos–logística y apps por rol | Despacho comercial transaccional, panel del administrador y app Android por rol, validación Ecuador | Cerrado |
 | SGCC Sprint 10 | 2026-11-16 a 2026-11-29 | Pruebas y calidad | CI GitHub Actions, JaCoCo, E2E, k6, OWASP ZAP, foto solo con cámara | Activo / Futuro |
-| SGCC Sprint 11 | 2026-11-30 a 2026-12-13 | Despliegue en Railway | Plataforma en producción y apps apuntando a la URL pública | Futuro |
+| SGCC Sprint 11 | 2026-11-30 a 2026-12-13 | Despliegue en Hostinger (VPS KVM) | Plataforma en producción en el VPS; panel web y app Android usando el dominio público | Futuro |
 | SGCC Sprint 12 | 2026-12-14 a 2026-12-27 | UAT, evaluación y cierre | UAT, prueba de campo, ISO/IEC 25010, LOPDP, documento final, sustentación | Futuro |
 
 ## 3. Historias de usuario (36 Historias: 18 Anthonny Mosquera / 18 Mateo Ortega)
@@ -97,11 +97,11 @@ Para cada historia: tipo **Historia**, épica indicada, sprint indicado, priorid
 | HU-27 | EP-RUT | Media | S9 | Hecho | Anthonny Mosquera | 5 | Como Administrador, quiero modificar la carga, quitar paradas o cambiar el chofer de una ruta pendiente para ajustar la planificación. | En una ruta iniciada no se puede cambiar el chofer. | RF-08 |
 | HU-28 | EP-RUT | Media | S8 | Hecho | Anthonny Mosquera | 8 | Como Chofer, quiero marcar una parada como no entregada y que la ruta se re-optimice desde mi posición. | Las paradas cerradas conservan su orden; las pendientes se reordenan. | RF-08 |
 | HU-29 | EP-MON | Media | S8 | Hecho | Anthonny Mosquera | 8 | Como Administrador, quiero ver en el mapa la posición de los choferes en ruta para dar seguimiento en tiempo real. | La posición se actualiza por WebSocket durante rutas activas. | RF-11 |
-| HU-30 | EP-APP | Media | S9 | Hecho | Anthonny Mosquera | 5 | Como usuario de Windows o Android, quiero ver solo los módulos de mi rol para trabajar sin confusiones. | El chofer entra directo a "Mis rutas"; el vendedor no ve Usuarios. | RF-12 |
+| HU-30 | EP-APP | Media | S9 | Hecho | Anthonny Mosquera | 5 | Como usuario del panel web o de Android, quiero ver solo los módulos de mi rol para trabajar sin confusiones. | El chofer entra directo a "Mis rutas"; el vendedor no ve Usuarios. | RF-12 |
 | HU-31 | EP-APP | Media | S9 | Hecho | Anthonny Mosquera | 5 | Como Chofer, quiero que la app encuentre el servidor en la red para conectarme sin configurar IPs. | "Buscar automáticamente" encuentra el gateway en la misma Wi-Fi. | RF-12 |
 | HU-32 | EP-CAL | Alta | S10 | Pendiente | Mateo Ortega | 5 | Como equipo, queremos un pipeline de integración continua que compile y pruebe cada cambio para evitar regresiones. | Cada PR ejecuta Maven + pruebas y flutter analyze/test; la rama main está protegida. | RNF-06 |
 | HU-33 | EP-CAL | Alta | S10 | Pendiente | Anthonny Mosquera | 8 | Como equipo, queremos pruebas de rendimiento, seguridad y extremo a extremo para verificar los RNF. | p95 < 500 ms con 20 usuarios; sin vulnerabilidades altas en ZAP; cobertura ≥ 70%. | RNF-01, RNF-04, RNF-06 |
-| HU-34 | EP-DEP | Alta | S11 | Pendiente | Mateo Ortega | 8 | Como Administrador, quiero acceder al sistema publicado en Railway desde cualquier red para operar fuera de la oficina. | Los 8 servicios pasan su healthcheck; el smoke test pasa contra la URL pública; las apps se conectan a ella. | RNF-07 |
+| HU-34 | EP-DEP | Alta | S11 | Pendiente | Mateo Ortega | 8 | Como Administrador, quiero acceder al sistema publicado en el VPS de Hostinger desde cualquier red para operar fuera de la oficina. | Todos los contenedores pasan su healthcheck; el panel web abre por HTTPS en el dominio público; el smoke test pasa contra esa URL; la app Android se conecta a ella. | RNF-07 |
 | HU-35 | EP-CAL | Alta | S12 | Pendiente | Anthonny Mosquera | 8 | Como Bodeguero y Chofer, queremos validar el sistema en la operación real (UAT) para confirmar que se ajusta a nuestro trabajo. | Casos críticos aprobados por usuarios; SUS ≥ 70; ≤ 4 interacciones por tarea. | RNF-03 |
 | HU-36 | EP-POD | Media | S10 | Pendiente | Anthonny Mosquera | 3 | Como Administrador, quiero que la foto de evidencia solo pueda tomarse con la cámara en vivo para evitar evidencias falsas. | La opción "Elegir de galería" desaparece de la pantalla e-PoD. | RF-09 |
 
@@ -126,16 +126,16 @@ Crea o actualiza estas subtareas (tipo **Subtarea**) dentro de la historia indic
 10. Prueba de widget que verifique que solo existe la opción de cámara (`Assignee: Anthonny Mosquera`).
 
 **HU-34 (S11 — 10 subtareas):**
-11. Crear el proyecto en Railway y conectar el repositorio (`Assignee: Mateo Ortega`).
-12. Desplegar PostgreSQL/PostGIS con volumen (`Assignee: Mateo Ortega`).
-13. Configurar variables de `deploy/railway/.env.example` en cada servicio (`Assignee: Mateo Ortega`).
-14. Desplegar los 6 servicios privados y el gateway público (`Assignee: Mateo Ortega`).
-15. Limitar memoria JVM (`-Xmx`) (`Assignee: Mateo Ortega`).
-16. Configurar respaldo `pg_dump` y probar la restauración (`Assignee: Mateo Ortega`).
-17. Restringir la clave de Google Maps (`Assignee: Anthonny Mosquera`).
+11. Contratar el VPS KVM de Hostinger (Ubuntu 24.04) y asegurarlo: acceso SSH con llave, usuario sin root y firewall UFW con 22/80/443 (`Assignee: Mateo Ortega`).
+12. Instalar Docker Engine y Docker Compose en el VPS y clonar el repositorio (`Assignee: Mateo Ortega`).
+13. Configurar el `.env` de producción en el VPS (secretos JWT, base de datos, cuenta maestra) sin subirlo a Git (`Assignee: Mateo Ortega`).
+14. Levantar PostgreSQL/PostGIS con volumen persistente y los servicios con `docker compose`, limitando la memoria JVM (`-Xmx`) y exponiendo solo el proxy público (`Assignee: Mateo Ortega`).
+15. Apuntar el dominio al VPS (DNS de Hostinger) y activar HTTPS con Let's Encrypt en el proxy del panel web (`Assignee: Mateo Ortega`).
+16. Programar el respaldo `pg_dump` con cron y probar la restauración (`Assignee: Mateo Ortega`).
+17. Restringir la clave de Google Maps al dominio del panel web y a la app Android (`Assignee: Anthonny Mosquera`).
 18. Ejecutar `smoke-platform` y `test-pedidos-logistica` contra la URL pública (`Assignee: Mateo Ortega`).
-19. Compilar APK y administrador de Windows con la URL pública (`Assignee: Anthonny Mosquera`).
-20. Redactar el manual de despliegue (`Assignee: Mateo Ortega`).
+19. Compilar el APK con la URL pública y verificar el panel web desde teléfono y computador (`Assignee: Anthonny Mosquera`).
+20. Redactar el manual de despliegue en el VPS de Hostinger (`Assignee: Mateo Ortega`).
 
 **HU-35 (S12 — 9 subtareas):**
 21. Preparar guiones UAT por rol (`Assignee: Anthonny Mosquera`).

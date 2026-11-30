@@ -128,7 +128,7 @@ En la distribución urbana real, las contingencias en ruta son inevitables. El *
 1. **Preservación Estricta del Registro Histórico:** Las paradas que ya fueron entregadas con su comprobante electrónico (e-PoD con foto y firma digital) o que fueron marcadas como canceladas conservan intacto su índice y marca temporal original para garantizar la integridad contable y legal de las operaciones.
 2. **Captura de la Ubicación GPS en Vivo:** Al reportarse la cancelación o el estado "No entregado", el sistema captura las coordenadas GPS exactas en donde se encuentra el camión en ese momento.
 3. **Re-optimización Exclusiva de Paradas Pendientes:** El backend toma la posición GPS actual del camión como nuevo punto de partida y ejecuta la búsqueda voraz únicamente sobre las entregas que siguen pendientes.
-4. **Sincronización Inmediata en Dispositivos:** Mediante conexiones seguras y WebSockets, la aplicación móvil del chofer redibuja de inmediato su itinerario destacando el nuevo destino prioritario, y la aplicación de escritorio del administrador actualiza el mapa interactivo sin requerir recargar la página.
+4. **Sincronización Inmediata en Dispositivos:** Mediante conexiones seguras y WebSockets, la aplicación móvil del chofer redibuja de inmediato su itinerario destacando el nuevo destino prioritario, y el panel web del administrador actualiza el mapa interactivo sin requerir recargar la página.
 
 ---
 
@@ -188,7 +188,7 @@ A continuación se detalla la trazabilidad técnica de todos los archivos y serv
 | **Backend Servicio** | `GoogleRoutesService.java` | Cliente oficial de Google Routes API v2 con arquitectura resiliente de 3 niveles (Google -> OSRM -> Geodesia). |
 | **Backend Lógica** | `LogisticaServiceImpl.java` | 1) Greedy Search basado en tiempo de manejo. 2) Re-enrutado dinámico automático VRSP al cancelar paradas. 3) Bodega Arq-AlumVid (-0.089290, -78.439607). |
 | **Pruebas Automatizadas** | `GoogleRoutesServiceTest.java` | Pruebas unitarias de integración que validan el consumo de Google Routes API v2 y los fallbacks con 100% de éxito. |
-| **Frontend Desktop** | `admin_dashboard_screen.dart` | Botón **"Re-optimizar (Google Routes)"** para permitir al despachador forzar la re-secuenciación en vivo sobre el mapa interactivo. |
+| **Panel web** | `admin_dashboard_screen.dart` | Botón **"Re-optimizar (Google Routes)"** para permitir al despachador forzar la re-secuenciación en vivo sobre el mapa interactivo. |
 | **Frontend Móvil** | `detalle_ruta_screen.dart` | Conexión con el sensor GPS del chofer para solicitar el re-enrutado dinámico en tiempo real desde su posición geográfica actual. |
 | **Navegación Móvil** | `navegacion_destino_screen.dart` | Pantalla de navegación paso a paso con punto de partida configurado en la Bodega Arq-AlumVid. |
 | **Infraestructura Gateway** | `compose.yaml / .env` | Mapeo del Gateway a puerto 8085 para evitar conflictos de puertos con procesos locales y asegurar el inicio de sesión. |

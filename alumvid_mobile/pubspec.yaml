@@ -44,7 +44,7 @@ dependencies:
   latlong2: ^0.10.1
   web_socket_channel: ^3.0.3
   url_launcher: ^6.3.3
-  # Modelos y API compartidos con el administrador de escritorio (misma información).
+  # Modelos y API compartidos con el panel web del administrador (misma información).
   alumvid_admin_web:
     path: ../alumvid_admin_web
 

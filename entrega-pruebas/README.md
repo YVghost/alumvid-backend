@@ -1,33 +1,29 @@
-# Entrega para pruebas manuales (teléfono real + PC)
+# Entrega para pruebas manuales (teléfono real + navegador)
 
 ```
 entrega-pruebas/
 ├── android/AlumVid.apk               App Android (todos los roles)       ← local, no se sube a Git
-├── AlumVidAdmin-Windows.zip          Administrador de Windows comprimido   ← local, no se sube a Git
-├── windows/AlumVidAdmin/             Administrador de Windows (copiar la carpeta completa)
-│   └── alumvid_admin_desktop.exe
-├── windows/mostrar_ip_servidor.bat   Muestra la IP actual del backend
 ├── DATOS_DEMO.json                   IDs de los datos ficticios creados
 ├── CREDENCIALES.local.md             Usuarios y contraseñas demo        ← local, no se sube a Git
 └── estado.local.json                 Estado del script de datos demo    ← local, no se sube a Git
 ```
 
-Los binarios y las contraseñas están en `.gitignore`. Para regenerarlos ver "Recompilar" abajo.
+El APK y las contraseñas están en `.gitignore`. Para regenerarlos ver "Recompilar" abajo.
 
 ## 1. Encender el backend (PC)
 
 1. Ejecutar `iniciar_todo.bat` en la raíz del proyecto (Docker Desktop abierto).
-2. Ejecutar `mostrar_ip_servidor.bat`: indica si el backend responde y la dirección a usar desde el teléfono
+2. Ejecutar `mostrar_ip_servidor.bat` (en la raíz del proyecto): indica si el backend responde y la dirección a usar desde el teléfono
    (por ejemplo `http://192.168.1.31:8080`).
 3. Solo la primera vez, si el teléfono no conecta: abrir PowerShell **como administrador** y permitir el puerto 8080:
    ```powershell
    New-NetFirewallRule -DisplayName "AlumVid Gateway 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private,Public
    ```
 
-## 2. Administrador en la PC
+## 2. Panel web del administrador
 
-Abrir `windows/AlumVidAdmin/alumvid_admin_desktop.exe` (no mover el .exe fuera de su carpeta: necesita las DLL y `data/`).
-Se conecta a `http://localhost:8080`.
+Abrir `http://localhost:8090` en el navegador (o `abrir_admin_web.bat`). Desde otro equipo o un teléfono de la misma
+red se abre con `http://<IP-PC>:8090`. El panel usa el mismo origen para llegar al backend; no hay que configurar nada.
 
 ## 3. App móvil en un teléfono Android real
 
@@ -40,18 +36,17 @@ Se conecta a `http://localhost:8080`.
 
 > Las redes de invitados, universidades o algunos hotspots aíslan a los dispositivos entre sí; ahí ni la búsqueda ni la IP manual funcionan. Usa un hotspot del propio teléfono o una red doméstica.
 
-### Qué ve cada rol (Windows y Android usan los mismos módulos)
+### Qué ve cada rol (el panel web y Android usan los mismos módulos)
 
 | Rol | Módulos |
 |---|---|
-| ADMINISTRADOR | Monitoreo GPS, Rutas, Pedidos, Inventario, Piezas, Bodega, Usuarios (+ auditoría) |
+| ADMINISTRADOR | Monitoreo GPS, Rutas, Pedidos, Inventario (con retazos), Bodega, Usuarios (+ auditoría) |
 | Cuenta maestra | Además gestiona a otros administradores y otorga ese rol |
 | VENDEDOR | Pedidos y clientes; consulta Inventario, Piezas y Bodega |
 | BODEGUERO | Preparar y entregar pedidos, recepciones de compra, traslados en bodega, descartar piezas |
 | CHOFER | Entra directo a "Mis rutas": ve qué lleva en cada parada, entrega con foto y firma |
 
-Todos pueden **cambiar su contraseña** desde el perfil (móvil) o el menú de usuario (Windows).
-Ya no hay paneles web: todo se hace desde las apps.
+Todos pueden **cambiar su contraseña** desde el perfil (móvil) o el menú de usuario (panel web).
 
 ### Recorrido sugerido (valida el feedback)
 
@@ -77,7 +72,7 @@ Las contraseñas están en `CREDENCIALES.local.md` (solo en la PC que generó lo
 
 | Usuario | Rol | Para probar |
 |---|---|---|
-| DEMO-729717-ADMIN | ADMINISTRADOR | Administrador de Windows: usuarios, inventario, pedidos, rutas |
+| DEMO-729717-ADMIN | ADMINISTRADOR | Panel web: usuarios, inventario, pedidos, rutas |
 | DEMO-729717-VENTAS | VENDEDOR | Crear y consultar pedidos |
 | DEMO-729717-BODEGA | BODEGUERO | Preparar pedidos, retazos, ubicaciones |
 | DEMO-729717-CHOFER1 | CHOFER | App móvil: ruta pendiente de iniciar |
@@ -122,8 +117,8 @@ Todo lleva el prefijo `DEMO-729717` y no reemplaza datos existentes.
 . .\scripts\mobile-env.ps1
 # APK (la IP es solo el valor inicial; luego se cambia desde la app)
 cd alumvid_mobile;        flutter build apk --release --dart-define=API_BASE_URL=http://<IP-PC>:8080/api/v1 --dart-define-from-file=..\config\flutter.local.json
-# Administrador Windows
-cd ..\alumvid_admin_desktop; flutter build windows --release --dart-define-from-file=..\config\flutter.local.json
+# Panel web (se publica con el contenedor admin-web)
+cd ..; docker compose up -d --build admin-web
 ```
 
 Datos demo: `python scripts/seed-demo.py` (idempotente; `--nuevo-lote` crea otro conjunto con prefijo nuevo).

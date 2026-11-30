@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 
 enum AppToastType { success, error, info, warning }
 
-/// Sistema de alertas discretas flotantes para AlumVid Desktop.
+/// Sistema de alertas discretas flotantes para el panel web de AlumVid.
 /// Se posiciona en la zona inferior izquierda de la pantalla, sin estorbar
 /// ni abarcar todo el ancho, adaptándose al contenido exacto del mensaje.
 class AppToast {

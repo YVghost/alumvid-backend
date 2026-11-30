@@ -9,8 +9,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(ApiService.baseUrl, 'http://10.0.2.2:8080/api/v1');
   });
-  test('Desktop uses localhost', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+  test('Fuera de Android usa localhost', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     expect(ApiService.baseUrl, 'http://localhost:8080/api/v1');
   });
   test('Logout conserva la configuracion ajena a la sesion', () async {

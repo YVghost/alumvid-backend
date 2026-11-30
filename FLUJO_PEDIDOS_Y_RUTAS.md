@@ -22,6 +22,6 @@ La migración Flyway V6 adapta los pedidos y los estados de reanudación antes l
 
 El chofer conserva la operación de sus entregas desde Mis rutas. La nueva creación no concede el endpoint general de despacho ni permisos para recibir devoluciones de bodega. La compensación de un despacho propio solo se permite antes de que salga a reparto.
 
-Windows y Android reutilizan los mismos filtros, fichas y acciones. La pestaña Crear rutas aparece también en los roles BODEGUERO y CHOFER; el selector de chofer se limita al propio usuario cuando se usa la vista de chofer.
+El panel web y la app Android reutilizan los mismos filtros, fichas y acciones. La pestaña Crear rutas aparece también en los roles BODEGUERO y CHOFER; el selector de chofer se limita al propio usuario cuando se usa la vista de chofer.
 
 Pruebas: módulos Maven de pedidos/logística; tests Flutter de ambas apps; `python scripts/test-preparacion-rutas.py` contra el entorno local con cuentas demo. Este último crea cuentas y registros QA identificados para inspeccionar el historial; no borra los datos existentes.

@@ -1,6 +1,6 @@
 # Pedidos confirmados y entregas por partes
 
-> **Sin portal web.** La interfaz de este servicio está en las apps (Windows y Android). Flujo vigente: ver [Preparación y rutas](../../FLUJO_PEDIDOS_Y_RUTAS.md).
+> **Sin interfaz propia.** Se usa desde el panel web del administrador y la app Android. Flujo vigente: ver [Preparación y rutas](../../FLUJO_PEDIDOS_Y_RUTAS.md).
 
 
 API `/api/pedidos`, puerto interno 8085.

@@ -42,13 +42,8 @@ class ApiService {
       return 'http://localhost:8080';
     }
 
-    if (defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
-      return 'http://localhost:8080';
-    }
-    // Para emulador Android
-    return 'http://10.0.2.2:8080';
+    // Fuera del navegador (pruebas en la VM de Dart): gateway local.
+    return 'http://localhost:8080';
   }
 
   static Future<void> setBaseHost(String host) async {

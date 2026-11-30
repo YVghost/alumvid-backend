@@ -17,7 +17,7 @@ Validado el **11 de noviembre de 2026**:
 
 SDK Flutter: `%USERPROFILE%\dev\sdk\flutter`. Java: `%USERPROFILE%\dev\jdk-21`. Android: `%LOCALAPPDATA%\Android\Sdk`. Se agregaron Flutter y Android al PATH del usuario; reiniciar VS Code y sus terminales para que lo detecten. No se cambió el Java predeterminado de otros proyectos.
 
-Se configuraron los objetivos Android y web. Escritorio Windows está deshabilitado en Flutter para no exigir enlaces simbólicos/Developer Mode ni instalar Visual Studio C++; no es necesario para probar esta app móvil. iOS requiere una máquina macOS con Xcode y no se compiló en este equipo.
+Se configuraron los objetivos Android, iOS y web. La app no tiene versión de escritorio: el administrador usa el panel web. iOS requiere una máquina macOS con Xcode y no se compiló en este equipo.
 
 ## Activar y probar
 
@@ -55,7 +55,7 @@ El APK de depuración queda en `alumvid_mobile/build/app/outputs/flutter-apk/app
 ## Conexión al servidor
 
 - Emulador Android: `http://10.0.2.2:8080/api/v1` por defecto.
-- Web/escritorio/simulador iOS: `http://localhost:8080/api/v1` por defecto.
+- Web/simulador iOS: `http://localhost:8080/api/v1` por defecto.
 - Teléfono físico: usar la IP del equipo servidor, no `localhost` ni `10.0.2.2`.
 
 ```powershell
