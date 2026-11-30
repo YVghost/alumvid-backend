@@ -63,4 +63,4 @@ La prueba web del administrador necesita Chrome y `chromedriver` en el PATH. El 
 
 ## Ramas
 
-`main` es la versión principal. `develop_back`, `develop_app`, `develop_win` y `tests` se crean como copias exactas del mismo commit inicial. Los cambios posteriores pueden desarrollarse por separado y revisarse antes de incorporarlos a main.
+`main` es la versión principal. `develop_back`, `develop_app`, `develop_web` y `tests` se crean como copias exactas del mismo commit inicial. Los cambios posteriores pueden desarrollarse por separado y revisarse antes de incorporarlos a main.
