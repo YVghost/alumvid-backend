@@ -6,6 +6,7 @@ import '../../shared/adaptable.dart';
 import '../../shared/permisos.dart';
 import '../../shared/tema.dart';
 import '../../shared/ui.dart';
+import '../piezas/piezas_modulo.dart';
 import 'producto_detalle.dart';
 import 'producto_form.dart';
 
@@ -38,15 +39,27 @@ String unidadCorta(String u) => switch (u) {
 enum _Filtro { todos, stockBajo, porMedida, inactivos }
 
 /// Inventario: existencias por material, con el detalle de unidades y piezas.
+/// Con [conRetazos] incluye la pestaña "Buscar retazos" (buscador de piezas
+/// por medida en todos los vidrios y perfiles).
 class InventarioModulo extends StatefulWidget {
-  const InventarioModulo({super.key, required this.permisos});
+  const InventarioModulo({
+    super.key,
+    required this.permisos,
+    this.conRetazos = false,
+  });
   final Permisos permisos;
+  final bool conRetazos;
 
   @override
   State<InventarioModulo> createState() => _InventarioModuloState();
 }
 
-class _InventarioModuloState extends State<InventarioModulo> {
+class _InventarioModuloState extends State<InventarioModulo>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this)
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
   _Filtro _filtro = _Filtro.todos;
   String _categoria = '';
   String _q = '';
@@ -59,6 +72,12 @@ class _InventarioModuloState extends State<InventarioModulo> {
   void initState() {
     super.initState();
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -115,31 +134,50 @@ class _InventarioModuloState extends State<InventarioModulo> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventario'),
+        bottom: widget.conRetazos
+            ? TabBar(
+                controller: _tabs,
+                tabAlignment: TabAlignment.fill,
+                tabs: const [
+                  Tab(
+                    icon: Icon(Icons.inventory_2_outlined, size: 20),
+                    text: 'Productos',
+                  ),
+                  Tab(
+                    icon: Icon(Icons.content_cut, size: 20),
+                    text: 'Buscar retazos',
+                  ),
+                ],
+              )
+            : null,
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Categoría',
-            icon: Badge(
-              isLabelVisible: _categoria.isNotEmpty,
-              smallSize: 8,
-              child: const Icon(Icons.filter_list),
-            ),
-            initialValue: _categoria,
-            onSelected: (v) {
-              setState(() => _categoria = v);
-              _cargar();
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: '',
-                child: Text('Todas las categorías'),
+          if (!widget.conRetazos || _tabs.index == 0)
+            PopupMenuButton<String>(
+              tooltip: 'Categoría',
+              icon: Badge(
+                isLabelVisible: _categoria.isNotEmpty,
+                smallSize: 8,
+                child: const Icon(Icons.filter_list),
               ),
-              for (final c in categoriasProducto)
-                PopupMenuItem(value: c, child: Text(humanizar(c))),
-            ],
-          ),
+              initialValue: _categoria,
+              onSelected: (v) {
+                setState(() => _categoria = v);
+                _cargar();
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: '',
+                  child: Text('Todas las categorías'),
+                ),
+                for (final c in categoriasProducto)
+                  PopupMenuItem(value: c, child: Text(humanizar(c))),
+              ],
+            ),
         ],
       ),
-      floatingActionButton: widget.permisos.editaCatalogo
+      floatingActionButton:
+          widget.permisos.editaCatalogo &&
+              (!widget.conRetazos || _tabs.index == 0)
           ? FloatingActionButton.extended(
               heroTag: 'nuevo-producto',
               onPressed: _nuevo,
@@ -147,47 +185,58 @@ class _InventarioModuloState extends State<InventarioModulo> {
               label: const Text('Producto'),
             )
           : null,
-      body: AnchoLegible(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: CampoBusqueda(
-                hint: 'Buscar por nombre o código',
-                onChanged: (v) {
-                  _q = v;
-                  _cargar();
-                },
-              ),
-            ),
-            FiltrosChips<_Filtro>(
-              opciones: {
-                _Filtro.todos: 'Todos',
-                _Filtro.stockBajo: 'Stock bajo',
-                _Filtro.porMedida: 'Perfiles y vidrios',
-                if (widget.permisos.editaCatalogo)
-                  _Filtro.inactivos: 'Inactivos',
-              },
-              seleccion: _filtro,
-              onSeleccion: (v) {
-                setState(() => _filtro = v);
+      body: widget.conRetazos
+          ? TabBarView(
+              controller: _tabs,
+              children: [
+                _productos(),
+                BuscadorPiezas(permisos: widget.permisos),
+              ],
+            )
+          : _productos(),
+    );
+  }
+
+  Widget _productos() {
+    return AnchoLegible(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: CampoBusqueda(
+              hint: 'Buscar por nombre o código',
+              onChanged: (v) {
+                _q = v;
                 _cargar();
               },
             ),
-            if (!_cargando && _error == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${_items.length} de $_total productos${_categoria.isEmpty ? '' : ' · ${humanizar(_categoria)}'}',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
-                  ),
+          ),
+          FiltrosChips<_Filtro>(
+            opciones: {
+              _Filtro.todos: 'Todos',
+              _Filtro.stockBajo: 'Stock bajo',
+              _Filtro.porMedida: 'Perfiles y vidrios',
+              if (widget.permisos.editaCatalogo) _Filtro.inactivos: 'Inactivos',
+            },
+            seleccion: _filtro,
+            onSeleccion: (v) {
+              setState(() => _filtro = v);
+              _cargar();
+            },
+          ),
+          if (!_cargando && _error == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${_items.length} de $_total productos${_categoria.isEmpty ? '' : ' · ${humanizar(_categoria)}'}',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               ),
-            Expanded(child: _cuerpo()),
-          ],
-        ),
+            ),
+          Expanded(child: _cuerpo()),
+        ],
       ),
     );
   }
@@ -309,7 +358,9 @@ class ProductoCard extends StatelessWidget {
                           if (p.piecesManaged)
                             EstadoChip(
                               'INFO',
-                              texto: 'Por medida',
+                              texto: p.category == 'ALUMINIO'
+                                  ? 'Perfiles y retazos'
+                                  : 'Planchas y retazos',
                               color: AppColors.info,
                             ),
                           if (!p.active)

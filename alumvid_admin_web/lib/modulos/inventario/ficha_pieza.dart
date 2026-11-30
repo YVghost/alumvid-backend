@@ -5,6 +5,7 @@ import '../../shared/permisos.dart';
 import '../../shared/tema.dart';
 import '../../shared/ui.dart';
 import '../bodega/traslado.dart';
+import 'medidas_pieza.dart';
 
 /// Detalle de una pieza física (retazo o unidad completa con medida).
 class FichaPieza extends StatefulWidget {
@@ -40,6 +41,26 @@ class _FichaPiezaState extends State<FichaPieza> {
       Map<String, dynamic>.from(_d!['piece'] as Map);
   Map<String, dynamic> get _producto =>
       Map<String, dynamic>.from(_d!['product'] as Map);
+  FormatoMaterial get _formato => FormatoMaterial.desde(
+    _d!['format'] == null
+        ? null
+        : Map<String, dynamic>.from(_d!['format'] as Map),
+  );
+
+  /// Abre la ficha de otra pieza (origen o corte derivado).
+  Future<void> _abrirOtra(Map<String, dynamic> pz) async {
+    final id = aTexto(pz['id']);
+    if (id.isEmpty) return;
+    final cambio = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FichaPieza(piezaId: id, permisos: widget.permisos),
+      ),
+    );
+    if (cambio == true) {
+      _cambio = true;
+      _cargar();
+    }
+  }
 
   Future<void> _trasladar() async {
     final ok = await trasladarMaterial(
@@ -92,7 +113,8 @@ class _FichaPiezaState extends State<FichaPieza> {
     final estado = aTexto(pz['state']);
     final disponible = estado == 'DISPONIBLE';
     final medida = medidas(pz['lengthM'], pz['widthCm'], pz['heightCm']);
-    final porcentaje = aNum(pz['percentage']);
+    final f = _formato;
+    final porcentaje = f.porcentajeDe(pz);
     final pedido = _d!['order'] == null
         ? null
         : Map<String, dynamic>.from(_d!['order'] as Map);
@@ -185,7 +207,9 @@ class _FichaPiezaState extends State<FichaPieza> {
                         ),
                         Text(
                           pz['fullPiece'] == true
-                              ? 'Unidad completa'
+                              ? (f.vidrio
+                                    ? 'Plancha completa'
+                                    : 'Perfil completo')
                               : 'Retazo',
                           style: TextStyle(color: AppColors.textMuted),
                         ),
@@ -205,12 +229,27 @@ class _FichaPiezaState extends State<FichaPieza> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${fmtNum(porcentaje)} % de una unidad completa · equivale a ${fmtNum(aNum(pz['equivalentUnits']))} unid.',
+                      '${fmtNum(porcentaje)} % de ${f.vidrio ? 'una plancha' : 'un perfil'} completo · equivale a ${fmtNum(aNum(pz['equivalentUnits']))} ${f.unidadPlural}',
                       style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 13,
                       ),
                     ),
+                    if (f.referencia > 0) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.border.withValues(alpha: .35),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          f.formula(pz),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -234,11 +273,25 @@ class _FichaPiezaState extends State<FichaPieza> {
                       '${prod['code']}',
                       icono: Icons.qr_code_2,
                     ),
-                    if (pz['areaCm2'] != null)
+                    if (f.vidrio)
                       DatoFila(
                         'Área',
-                        '${fmtNum(aNum(pz['areaCm2']))} cm²',
+                        fmtArea(f.medidaDe(pz)),
                         icono: Icons.square_foot,
+                      )
+                    else
+                      DatoFila(
+                        'Longitud',
+                        '${fmtNum(f.medidaDe(pz))} m',
+                        icono: Icons.straighten,
+                      ),
+                    if (f.medidaCompleta.isNotEmpty)
+                      DatoFila(
+                        f.vidrio ? 'Plancha completa' : 'Perfil completo',
+                        f.vidrio
+                            ? '${f.medidaCompleta} · ${fmtArea(f.referencia)}'
+                            : f.medidaCompleta,
+                        icono: Icons.crop_square,
                       ),
                     DatoFila(
                       'Registrada',
@@ -278,7 +331,11 @@ class _FichaPiezaState extends State<FichaPieza> {
                       padre['heightCm'],
                     ),
                   ),
-                  subtitle: Text(humanizar(aTexto(padre['state']))),
+                  subtitle: Text(
+                    '${f.cantidad(f.medidaDe(padre))} · ${humanizar(aTexto(padre['state']))}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _abrirOtra(padre),
                 ),
               ),
             ],
@@ -293,8 +350,11 @@ class _FichaPiezaState extends State<FichaPieza> {
                         title: Text(
                           medidas(h['lengthM'], h['widthCm'], h['heightCm']),
                         ),
-                        subtitle: Text(aTexto(h['location'], 'Sin ubicación')),
+                        subtitle: Text(
+                          '${f.cantidad(f.medidaDe(h))} · ${aTexto(h['location'], 'Sin ubicación')}',
+                        ),
                         trailing: EstadoChip(aTexto(h['state'])),
+                        onTap: () => _abrirOtra(h),
                       ),
                   ],
                 ),

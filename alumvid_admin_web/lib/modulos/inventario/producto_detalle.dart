@@ -12,6 +12,7 @@ import '../../shared/ui.dart';
 import '../bodega/traslado.dart';
 import 'ficha_pieza.dart';
 import 'inventario_modulo.dart';
+import 'medidas_pieza.dart';
 import 'producto_form.dart';
 
 const _estadosPieza = <String, String>{
@@ -391,92 +392,75 @@ class _ProductoDetalleState extends State<ProductoDetalle> {
     ];
   }
 
+  FormatoMaterial get _formato => FormatoMaterial.desde(_resumen);
+
+  void _alternarSeleccion(String id) => setState(
+    () => _seleccion.contains(id) ? _seleccion.remove(id) : _seleccion.add(id),
+  );
+
+  /// Desglose de un material por medida: planchas/perfiles completos y retazos,
+  /// con su área (vidrio) o longitud (aluminio). Cada pieza abre su ficha.
   List<Widget> _existenciasPorPieza() {
     final r = _resumen;
-    final grupos = ((r?['breakdown'] as List?) ?? const [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    final f = _formato;
     final seleccionando = _seleccion.isNotEmpty;
+    final disponibles = _estadoPiezas == 'DISPONIBLE';
+    final completas = _piezas.where((p) => p['fullPiece'] == true).toList();
+    final retazos = _piezas.where((p) => p['fullPiece'] != true).toList()
+      ..sort((a, b) => f.medidaDe(b).compareTo(f.medidaDe(a)));
+    final grupos = <String, List<Map<String, dynamic>>>{};
+    for (final p in completas) {
+      grupos.putIfAbsent(claveGrupo(p), () => []).add(p);
+    }
+    double suma(List<Map<String, dynamic>> l) =>
+        l.fold<double>(0, (s, p) => s + f.medidaDe(p));
+    final medidaCompletas = suma(completas);
+    final medidaRetazos = suma(retazos);
+    final totalDisponibles = (r?['availablePieces'] as num?)?.toInt() ?? 0;
+
     return [
       if (r != null) ...[
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _Kpi(
-                'Unidades completas',
-                '${r['fullPieces'] ?? 0}',
-                AppColors.success,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Kpi(
-                'Retazos',
-                '${r['remnantPieces'] ?? 0}',
-                AppColors.violet,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Kpi(
-                'Equivalente',
-                fmtNum(aNum(r['calculatedStock'])),
-                AppColors.primaryLight,
-              ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            'Unidad completa: ${medidas(r['fullLengthM'], r['fullWidthCm'], r['fullHeightCm'])} (${humanizar(aTexto(r['kind']))})',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+        _Kpis([
+          _Kpi(f.completas, '${r['fullPieces'] ?? 0}', AppColors.success),
+          _Kpi('Retazos', '${r['remnantPieces'] ?? 0}', AppColors.violet),
+          _Kpi(
+            'Equivalente en ${f.unidadPlural}',
+            fmtNum(aNum(r['calculatedStock'])),
+            AppColors.primaryLight,
           ),
-        ),
-        const SeccionTitulo('Por medida y ubicación'),
+          if (disponibles)
+            _Kpi(
+              f.vidrio ? 'Área disponible (m²)' : 'Longitud disponible (m)',
+              fmtNum(
+                f.vidrio
+                    ? (medidaCompletas + medidaRetazos) / 10000
+                    : medidaCompletas + medidaRetazos,
+              ),
+              AppColors.warning,
+            ),
+        ]),
+        const SizedBox(height: 8),
         Card(
-          child: Column(
-            children: [
-              if (grupos.isEmpty)
-                const ListTile(title: Text('Sin piezas disponibles')),
-              for (final g in grupos)
-                ListTile(
-                  leading: Icon(
-                    g['fullPiece'] == true
-                        ? Icons.crop_square
-                        : Icons.content_cut,
-                    color: g['fullPiece'] == true
-                        ? AppColors.success
-                        : AppColors.violet,
-                  ),
-                  title: Text(
-                    medidas(g['lengthM'], g['widthCm'], g['heightCm']),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    aTexto(g['location'], 'Sin ubicación'),
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                  trailing: Text(
-                    '× ${g['quantity']}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-            ],
+          child: ListTile(
+            leading: Icon(Icons.straighten, color: AppColors.primaryLight),
+            title: Text(
+              '${f.vidrio ? 'Plancha' : 'Perfil'} completo: ${f.medidaCompleta}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              f.vidrio
+                  ? 'Área de una plancha: ${fmtArea(f.referencia)}. El % de cada retazo es su área (ancho × alto) sobre esta área.'
+                  : 'El % de cada retazo es su largo sobre el largo del perfil completo.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
           ),
         ),
       ],
       SeccionTitulo(
-        'Piezas (${_piezas.length})',
+        'Piezas',
         accion:
-            perm.bodega &&
-                _estadoPiezas == 'DISPONIBLE' &&
-                _piezas.isNotEmpty &&
-                !seleccionando
+            perm.bodega && disponibles && _piezas.isNotEmpty && !seleccionando
             ? TextButton.icon(
                 onPressed: () =>
                     setState(() => _seleccion.add('${_piezas.first['id']}')),
@@ -503,53 +487,146 @@ class _ProductoDetalleState extends State<ProductoDetalle> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
-      if (_piezas.isEmpty)
-        const Card(child: ListTile(title: Text('No hay piezas en este estado')))
-      else
-        Card(
-          child: Column(
-            children: [
-              for (final pz in _piezas)
-                ListTile(
-                  leading: seleccionando
-                      ? Checkbox(
-                          value: _seleccion.contains('${pz['id']}'),
-                          onChanged: (v) => setState(
-                            () => v == true
-                                ? _seleccion.add('${pz['id']}')
-                                : _seleccion.remove('${pz['id']}'),
-                          ),
-                        )
-                      : Icon(
-                          pz['fullPiece'] == true
-                              ? Icons.crop_square
-                              : Icons.content_cut,
-                        ),
-                  title: Text(
-                    medidas(pz['lengthM'], pz['widthCm'], pz['heightCm']),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    '${aTexto(pz['location'], 'Sin ubicación')} · ${fmtNum(aNum(pz['percentage']))} %',
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                  trailing: seleccionando
-                      ? null
-                      : const Icon(Icons.chevron_right),
-                  onTap: seleccionando
-                      ? () => setState(() {
-                          final id = '${pz['id']}';
-                          _seleccion.contains(id)
-                              ? _seleccion.remove(id)
-                              : _seleccion.add(id);
-                        })
-                      : () => _abrirPieza('${pz['id']}'),
-                ),
-            ],
+      if (disponibles && totalDisponibles > _piezas.length)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Se muestran ${_piezas.length} de $totalDisponibles piezas disponibles.',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ),
+      if (_piezas.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Card(
+            child: ListTile(title: Text('No hay piezas en este estado')),
+          ),
+        )
+      else ...[
+        SeccionTitulo(
+          '${f.completas} (${completas.length})'
+          '${completas.isEmpty ? '' : ' · ${f.cantidad(medidaCompletas)}'}',
+        ),
+        if (completas.isEmpty)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text('Sin ${f.unidadPlural} completas en este estado'),
+            ),
+          )
+        else
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final g in grupos.values)
+                  g.length == 1
+                      ? _piezaTile(g.first, f, seleccionando)
+                      : ExpansionTile(
+                          leading: Icon(
+                            Icons.crop_square,
+                            color: AppColors.success,
+                          ),
+                          title: Text(
+                            '${medidas(g.first['lengthM'], g.first['widthCm'], g.first['heightCm'])}  × ${g.length}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${aTexto(g.first['location'], 'Sin ubicación')} · ${f.cantidad(suma(g))}',
+                            style: TextStyle(color: AppColors.textMuted),
+                          ),
+                          children: [
+                            for (final p in g) _piezaTile(p, f, seleccionando),
+                          ],
+                        ),
+              ],
+            ),
+          ),
+        SeccionTitulo(
+          'Retazos (${retazos.length})'
+          '${retazos.isEmpty ? '' : ' · ${f.cantidad(medidaRetazos)}'}',
+        ),
+        if (retazos.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Sin retazos en este estado'),
+            ),
+          )
+        else
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final p in retazos) _piezaTile(p, f, seleccionando),
+              ],
+            ),
+          ),
+      ],
     ];
+  }
+
+  Widget _piezaTile(
+    Map<String, dynamic> pz,
+    FormatoMaterial f,
+    bool seleccionando,
+  ) {
+    final id = '${pz['id']}';
+    final completa = pz['fullPiece'] == true;
+    final pct = f.porcentajeDe(pz);
+    final color = completa ? AppColors.success : AppColors.violet;
+    return ListTile(
+      leading: seleccionando
+          ? Checkbox(
+              value: _seleccion.contains(id),
+              onChanged: (_) => _alternarSeleccion(id),
+            )
+          : Icon(
+              completa ? Icons.crop_square : Icons.content_cut,
+              color: color,
+            ),
+      title: Text(
+        medidas(pz['lengthM'], pz['widthCm'], pz['heightCm']),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${f.cantidad(f.medidaDe(pz))} · ${aTexto(pz['location'], 'Sin ubicación')}',
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: (pct / 100).clamp(0, 1).toDouble(),
+                    minHeight: 6,
+                    color: color,
+                    backgroundColor: AppColors.border,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${fmtNum(pct)} %',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      trailing: seleccionando ? null : const Icon(Icons.chevron_right),
+      onTap: seleccionando
+          ? () => _alternarSeleccion(id)
+          : () => _abrirPieza(id),
+    );
   }
 
   Widget _movimientos() {
@@ -625,6 +702,26 @@ class _ProductoDetalleState extends State<ProductoDetalle> {
   }
 }
 
+/// Indicadores en rejilla: una fila en pantallas anchas, 2 columnas en teléfono.
+class _Kpis extends StatelessWidget {
+  const _Kpis(this.kpis);
+  final List<Widget> kpis;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final columnas = c.maxWidth >= 560 ? kpis.length : 2;
+      const espacio = 10.0;
+      final ancho = (c.maxWidth - espacio * (columnas - 1)) / columnas;
+      return Wrap(
+        spacing: espacio,
+        runSpacing: espacio,
+        children: [for (final k in kpis) SizedBox(width: ancho, child: k)],
+      );
+    },
+  );
+}
+
 class _Kpi extends StatelessWidget {
   const _Kpi(this.titulo, this.valor, this.color);
   final String titulo, valor;
@@ -647,6 +744,8 @@ class _Kpi extends StatelessWidget {
           ),
           Text(
             titulo,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],

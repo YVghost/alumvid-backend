@@ -8,18 +8,36 @@ import '../../shared/permisos.dart';
 import '../../shared/tema.dart';
 import '../../shared/ui.dart';
 import '../inventario/ficha_pieza.dart';
+import '../inventario/medidas_pieza.dart';
 
-/// Buscador de piezas (retazos y unidades completas) en todos los materiales.
-/// Responde "¿tengo un retazo que me sirva para esta medida y dónde está?".
-class PiezasModulo extends StatefulWidget {
+/// Módulo independiente de piezas (lo usa la app móvil). En el panel web el
+/// mismo buscador vive dentro de Inventario, en la pestaña "Buscar retazos".
+class PiezasModulo extends StatelessWidget {
   const PiezasModulo({super.key, required this.permisos});
   final Permisos permisos;
 
   @override
-  State<PiezasModulo> createState() => _PiezasModuloState();
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Piezas y retazos')),
+    body: BuscadorPiezas(permisos: permisos),
+  );
 }
 
-class _PiezasModuloState extends State<PiezasModulo> {
+/// Buscador de piezas (retazos y unidades completas) en todos los materiales.
+/// Responde "¿tengo un retazo que me sirva para esta medida y dónde está?".
+class BuscadorPiezas extends StatefulWidget {
+  const BuscadorPiezas({super.key, required this.permisos});
+  final Permisos permisos;
+
+  @override
+  State<BuscadorPiezas> createState() => _BuscadorPiezasState();
+}
+
+class _BuscadorPiezasState extends State<BuscadorPiezas>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   String _tipo = '';
   String _estado = 'DISPONIBLE';
   String _q = '';
@@ -79,95 +97,93 @@ class _PiezasModuloState extends State<PiezasModulo> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Piezas y retazos')),
-      body: AnchoLegible(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: CampoBusqueda(
-                hint: 'Material, código o ubicación',
-                onChanged: (v) {
-                  _q = v;
-                  _cargar();
-                },
-              ),
-            ),
-            FiltrosChips<String>(
-              opciones: const {
-                '': 'Todos',
-                'ALUMINIO': 'Perfiles de aluminio',
-                'VIDRIO': 'Vidrios',
-              },
-              seleccion: _tipo,
-              onSeleccion: (v) {
-                setState(() {
-                  _tipo = v;
-                  _minimo.clear();
-                });
+    return AnchoLegible(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: CampoBusqueda(
+              hint: 'Material, código o ubicación',
+              onChanged: (v) {
+                _q = v;
                 _cargar();
               },
             ),
-            if (_tipo.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                child: TextField(
-                  controller: _minimo,
-                  onChanged: _medidaCambio,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.straighten),
-                    labelText: _tipo == 'ALUMINIO'
-                        ? 'Largo mínimo que necesito (m)'
-                        : 'Ancho mínimo que necesito (cm)',
-                  ),
-                ),
-              ),
+          ),
+          FiltrosChips<String>(
+            opciones: const {
+              '': 'Todos',
+              'ALUMINIO': 'Perfiles de aluminio',
+              'VIDRIO': 'Vidrios',
+            },
+            seleccion: _tipo,
+            onSeleccion: (v) {
+              setState(() {
+                _tipo = v;
+                _minimo.clear();
+              });
+              _cargar();
+            },
+          ),
+          if (_tipo.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_items.length} piezas',
-                      style: TextStyle(color: AppColors.textMuted),
-                    ),
-                  ),
-                  DropdownButton<String>(
-                    value: _estado,
-                    isDense: true,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'DISPONIBLE',
-                        child: Text('Disponibles'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'PREPARADO',
-                        child: Text('Reservadas'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'DESCARTADO',
-                        child: Text('Descartadas'),
-                      ),
-                      DropdownMenuItem(value: '', child: Text('Todas')),
-                    ],
-                    onChanged: (v) {
-                      setState(() => _estado = v ?? 'DISPONIBLE');
-                      _cargar();
-                    },
-                  ),
-                ],
+              child: TextField(
+                controller: _minimo,
+                onChanged: _medidaCambio,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.straighten),
+                  labelText: _tipo == 'ALUMINIO'
+                      ? 'Largo mínimo que necesito (m)'
+                      : 'Ancho mínimo que necesito (cm)',
+                ),
               ),
             ),
-            Expanded(child: _cuerpo()),
-          ],
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_items.length} piezas',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                ),
+                DropdownButton<String>(
+                  value: _estado,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'DISPONIBLE',
+                      child: Text('Disponibles'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'PREPARADO',
+                      child: Text('Reservadas'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'DESCARTADO',
+                      child: Text('Descartadas'),
+                    ),
+                    DropdownMenuItem(value: '', child: Text('Todas')),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _estado = v ?? 'DISPONIBLE');
+                    _cargar();
+                  },
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _cuerpo()),
+        ],
       ),
     );
   }
@@ -216,7 +232,7 @@ class _PiezasModuloState extends State<PiezasModulo> {
                       ),
                     ),
                     subtitle: Text(
-                      '${p['productName']}\n${aTexto(p['location'], 'Sin ubicación')} · ${fmtNum(aNum(p['percentage']))} % de una unidad',
+                      '${p['productName']}\n${p['areaCm2'] != null ? '${fmtArea(aNum(p['areaCm2']))} · ' : ''}${aTexto(p['location'], 'Sin ubicación')} ·${fmtNum(aNum(p['percentage']))} % de una unidad',
                       style: TextStyle(color: AppColors.textMuted),
                     ),
                     isThreeLine: true,

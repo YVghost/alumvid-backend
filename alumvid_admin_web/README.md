@@ -9,10 +9,12 @@ La app de los choferes sigue siendo la app móvil Android (`alumvid_mobile`), qu
 ## 1. Características principales
 
 * **Mapa en tiempo real:** capas de calles, satélite, híbrido y terreno; trazado vial entre la bodega y cada destino; geocercas de tolerancia alrededor de las paradas; marcadores de los choferes con velocidad y rumbo.
-* **Diseño adaptable:** pantalla dividida mapa + panel en pantallas anchas y navegación por pestañas en pantallas angostas.
+* **Diseño adaptable (teléfono, tableta y computador):** en pantallas de menos de 700 px el menú lateral pasa a un menú desplegable (☰) y la cabecera se compacta; entre 700 y 1080 px el menú muestra solo íconos; los detalles se abren como página completa en el teléfono y como panel lateral en pantallas anchas.
 * **Control operativo:** creación de rutas multi-destino con optimización del orden de paradas, paradas imprevistas, reordenamiento y reasignación de choferes, inicio y cancelación de rutas con auditoría.
 * **Auditoría e-PoD:** fotografía de la entrega, firma del receptor y desviación respecto a la parada.
-* **Módulos de negocio:** inventario, pedidos y clientes, piezas y retazos, bodega y traslados, usuarios y roles.
+* **Inventario con retazos integrados:** al abrir un vidrio o un perfil de aluminio se ve el desglose de **planchas/perfiles completos** (agrupados por medida y ubicación) y de **retazos**, con su área (m² y cm²) o longitud y el % respecto a una unidad completa. Cada pieza abre su ficha, con la fórmula aplicada, la pieza de la que salió y sus cortes derivados. La pestaña **Buscar retazos** busca piezas por medida mínima en todos los materiales.
+  * Fórmula (igual que `retazos-service`): vidrio → área = ancho × alto (cm²); % = área × 100 ÷ (ancho completo × alto completo). Aluminio → % = largo × 100 ÷ largo del perfil completo.
+* **Módulos de negocio:** inventario y retazos, pedidos y clientes, bodega y traslados, usuarios y roles.
 
 ---
 

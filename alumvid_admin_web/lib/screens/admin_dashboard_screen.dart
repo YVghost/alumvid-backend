@@ -13,7 +13,6 @@ import '../theme/app_theme.dart';
 import '../modulos/bodega/bodega_modulo.dart';
 import '../modulos/inventario/inventario_modulo.dart';
 import '../modulos/pedidos/pedidos_modulo.dart';
-import '../modulos/piezas/piezas_modulo.dart';
 import '../modulos/rutas/ruta_detalle.dart';
 import '../modulos/rutas/rutas_modulo.dart';
 import '../modulos/usuarios/cambiar_clave.dart';
@@ -43,8 +42,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final GlobalKey<LiveMapWidgetState> _mapWidgetKey =
       GlobalKey<LiveMapWidgetState>();
 
-  // 0 = Monitoreo, 1 = Despachos, 2 = Rutas, 3 = Pedidos, 4 = Piezas,
-  // 5 = Bodega, 6 = Inventario, 7 = Usuarios
+  // 0 = Monitoreo, 1 = Despachos, 2 = Rutas, 3 = Pedidos,
+  // 5 = Bodega, 6 = Inventario (incluye retazos), 7 = Usuarios
   int _selectedTabIndex = 6;
   int _mobileMapSubIndex = 0; // Para vista 0 en móvil: 0 = Mapa, 1 = Rutas
 
@@ -646,11 +645,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           'title': 'Pedidos y clientes',
           'subtitle': 'Ventas, reservas, preparación y entregas',
         };
-      case 4:
-        return {
-          'title': 'Piezas y retazos',
-          'subtitle': 'Busca piezas por medida en todos los materiales',
-        };
       case 5:
         return {
           'title': 'Bodega',
@@ -659,7 +653,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       case 6:
         return {
           'title': 'Inventario',
-          'subtitle': 'Existencias por material, unidades y piezas con medida',
+          'subtitle': 'Existencias, planchas completas y retazos por material',
         };
       case 7:
         return {
@@ -674,13 +668,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  /// Por debajo de este ancho (teléfonos) el menú lateral pasa a ser un
+  /// menú desplegable y la cabecera se compacta.
+  static const double _anchoMovil = 700;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   @override
   Widget build(BuildContext context) {
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
+    final movil = MediaQuery.sizeOf(context).width < _anchoMovil;
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppTheme.background,
-      body: _buildDesktopFullLayout(),
+      drawer: movil
+          ? Drawer(
+              width: 286,
+              backgroundColor: AppColors.surface,
+              child: _buildSlimSidebar(enMenu: true),
+            )
+          : null,
+      body: movil
+          ? Column(
+              children: [
+                SafeArea(bottom: false, child: _buildTopBar(movil: true)),
+                Expanded(child: _buildContenidoPestanaActiva()),
+              ],
+            )
+          : _buildDesktopFullLayout(),
     );
   }
 
@@ -704,20 +719,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // BARRA LATERAL (SIDEBAR) SLIM & ELEGANTE - NO INVASIVA
-  Widget _buildSlimSidebar() {
+  Widget _buildSlimSidebar({bool enMenu = false}) {
     final entries = <(int, String, IconData, Color)>[
       (6, 'Inventario', Icons.inventory_2_outlined, AppColors.sky),
       (3, 'Pedidos', Icons.receipt_long_outlined, AppColors.lavender),
-      (4, 'Piezas y retazos', Icons.content_cut_outlined, AppColors.peach),
       (5, 'Bodega', Icons.grid_view_outlined, AppColors.mint),
       (2, 'Rutas y entregas', Icons.alt_route_outlined, AppColors.sky),
       (0, 'Monitoreo', Icons.radar_outlined, AppColors.mint),
       (1, 'Despachos', Icons.view_kanban_outlined, AppColors.peach),
       (7, 'Usuarios', Icons.people_alt_outlined, AppColors.rose),
     ];
-    final compact = MediaQuery.sizeOf(context).width < 1080;
+    final compact = !enMenu && MediaQuery.sizeOf(context).width < 1080;
     return Container(
-      width: compact ? 84 : 236,
+      width: enMenu ? null : (compact ? 84 : 236),
       decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(right: BorderSide(color: AppColors.border)),
@@ -805,8 +819,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           borderRadius: BorderRadius.circular(13),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(13),
-                            onTap: () =>
-                                setState(() => _selectedTabIndex = e.$1),
+                            onTap: () {
+                              setState(() => _selectedTabIndex = e.$1);
+                              if (enMenu) Navigator.of(context).pop();
+                            },
                             child: Padding(
                               padding: const EdgeInsets.all(10),
                               child: Row(
@@ -867,20 +883,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 children: [
                   if (!compact) const SelectorTema(),
                   if (!compact) const SizedBox(height: 16),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: Icon(
-                      Icons.settings_outlined,
-                      color: AppColors.textMuted,
+                  Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(
+                        Icons.settings_outlined,
+                        color: AppColors.textMuted,
+                      ),
+                      title: compact
+                          ? null
+                          : const Text(
+                              'Configuración',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                      onTap: () {
+                        if (enMenu) Navigator.of(context).pop();
+                        _mostrarDialogoConfiguracion();
+                      },
                     ),
-                    title: compact
-                        ? null
-                        : const Text(
-                            'Configuración',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                    onTap: _mostrarDialogoConfiguracion,
                   ),
                 ],
               ),
@@ -994,17 +1016,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // CABECERA SUPERIOR - ESTILO CLEAN (MOCKUP)
-  Widget _buildTopBar() {
+  Widget _buildTopBar({bool movil = false}) {
     final titles = _titulosPestana;
     return Container(
-      height: 88,
-      padding: const EdgeInsets.symmetric(horizontal: 26),
+      height: movil ? 60 : 88,
+      padding: EdgeInsets.symmetric(horizontal: movil ? 4 : 26),
       decoration: BoxDecoration(
         color: AppColors.background,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
+          if (movil)
+            IconButton(
+              tooltip: 'Menú',
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              icon: const Icon(Icons.menu_rounded),
+            ),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1016,31 +1044,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.text,
-                    fontSize: 21,
+                    fontSize: movil ? 18 : 21,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -.45,
                   ),
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  titles['subtitle']!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                ),
+                if (!movil) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    titles['subtitle']!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: 20),
-          const SelectorTema(compacto: true),
+          SizedBox(width: movil ? 4 : 20),
+          if (!movil) const SelectorTema(compacto: true),
           IconButton(
             tooltip: 'Actualizar datos',
             onPressed: _inicializarDatos,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          const SizedBox(width: 12),
-          Container(height: 36, width: 1, color: AppColors.border),
-          const SizedBox(width: 16),
+          if (!movil) ...[
+            const SizedBox(width: 12),
+            Container(height: 36, width: 1, color: AppColors.border),
+            const SizedBox(width: 16),
+          ],
           PopupMenuButton<String>(
             tooltip: 'Menú de usuario',
             onSelected: (value) {
@@ -1132,12 +1164,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return ConTemaAlumVid(child: RutasModulo(permisos: _permisos));
       case 3:
         return ConTemaAlumVid(child: PedidosModulo(permisos: _permisos));
-      case 4:
-        return ConTemaAlumVid(child: PiezasModulo(permisos: _permisos));
       case 5:
         return ConTemaAlumVid(child: BodegaModulo(permisos: _permisos));
       case 6:
-        return ConTemaAlumVid(child: InventarioModulo(permisos: _permisos));
+        return ConTemaAlumVid(
+          child: InventarioModulo(permisos: _permisos, conRetazos: true),
+        );
       case 7:
         return ConTemaAlumVid(child: UsuariosModulo(permisos: _permisos));
       default:
