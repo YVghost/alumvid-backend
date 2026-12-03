@@ -89,7 +89,10 @@
 			<optional>true</optional>
 		</dependency>
 
-		<!-- Pruebas -->
+		<!-- Real PostgreSQL/PostGIS regression scenarios, managed by the Boot BOM. -->
+        <dependency><groupId>org.testcontainers</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.testcontainers</groupId><artifactId>postgresql</artifactId><scope>test</scope></dependency>
+        <!-- Pruebas -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>

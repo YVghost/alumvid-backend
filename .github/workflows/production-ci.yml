@@ -42,7 +42,7 @@ jobs:
       - run: |
           PGPASSWORD="$DB_PASSWORD" psql -h localhost -p 5433 -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f init.sql
           chmod +x mvnw
-          ./mvnw -B -ntp package
+          ./mvnw -B -ntp -Dapi.version=1.44 package
       - run: python3 scripts/production/validate-compose.py
       - run: bash -n scripts/production/*.sh
   clients:

@@ -140,3 +140,8 @@ Esperar a que las ocho entradas de la matriz terminen correctamente; despues pon
 Registro comun: `ghcr.io/yvghost/alumvid-backend`. Componentes: usuarios-service, inventario-service, retazos-service, pedidos-service, ubicaciones-service, logistica-service, gateway-service, admin-web. Publicacion con GITHUB_TOKEN: contents:read y packages:write solo en el job de imagenes; no se necesita un PAT ni secretos de la VPS. Si Actions esta deshabilitado o una politica de la organizacion impide publicar paquetes, habilitarlo/revisar permisos en GitHub. Los paquetes privados requieren acceso de lectura de GHCR en Coolify.
 
 Frontend push: API_BASE_URL=https://api.mateovghost.com, WEB_BASE_URL=https://app.mateovghost.com, WS_BASE_URL=wss://api.mateovghost.com. El target Docker production aplica APP_ENV=production. Solo son direcciones publicas; no se leen .env ni docs/.env.production en el workflow. Revisar el workflow y su resumen en https://github.com/YVghost/alumvid-backend/actions. No se usan runners self-hosted, SSH, webhooks de deploy ni llamadas a Coolify.
+
+
+## Incidente PostGIS con tipos cualificados
+
+Si logistica falla con `"logistica"."geometry"` y Hibernate validate, seguir [diagnostico, V3 y actualizacion sin mover datos](POSTGIS_FIX.md). PostGIS existente puede permanecer en logistica; no moverlo ni borrar pg_data.

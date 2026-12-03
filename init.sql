@@ -4,7 +4,7 @@
 -- =========================================================================================
 
 -- Habilitar extension espacial PostGIS para computo de geocercas y metricas cartograficas
-CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public;
 
 -- Creacion de esquemas por microservicio para arquitectura desacoplada
 CREATE SCHEMA IF NOT EXISTS usuarios;

@@ -1,3 +1,5 @@
+> Correccion PostGIS/Hibernate Spatial para instalaciones nuevas y existentes: [informe y redeploy](docs/POSTGIS_FIX.md).
+
 > Preparacion Hostinger/Coolify: [guia de produccion](docs/DEPLOYMENT.md), [variables](docs/ENVIRONMENT_VARIABLES.md), [seguridad](docs/SECURITY.md) y [checklist](docs/PRODUCTION_CHECKLIST.md). Desarrollo local conserva compose.yaml; produccion usa compose.prod.yaml.
 
 # Plataforma Integral AlumVid
