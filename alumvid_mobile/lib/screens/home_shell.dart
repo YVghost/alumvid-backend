@@ -1,3 +1,4 @@
+import 'package:alumvid_admin_web/shared/gateway_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
@@ -48,6 +49,28 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _restaurarRol();
+    GatewayClient.sessionExpired.addListener(_sesionExpirada);
+  }
+
+  bool _saliendo = false;
+
+  void _sesionExpirada() {
+    if (!mounted || _saliendo) return;
+    _saliendo = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    GatewayClient.sessionExpired.removeListener(_sesionExpirada);
+    super.dispose();
   }
 
   Future<void> _restaurarRol() async {

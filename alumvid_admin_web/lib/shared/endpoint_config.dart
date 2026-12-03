@@ -20,6 +20,29 @@ class EndpointConfig {
     return u.replace(path: '').toString().replaceFirst(RegExp(r'/+$'), '');
   }
 
+  /// Release configuration is evaluated before any saved development override.
+  static String productionOrigin(String input) {
+    if (input.trim().isEmpty) {
+      throw StateError('Release requires HTTPS API_BASE_URL');
+    }
+    final result = origin(input, requireTls: true);
+    final host = Uri.parse(result).host.toLowerCase();
+    // Production uses a public DNS gateway, never a service name or literal IP.
+    if (!host.contains('.') ||
+        host == 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host.endsWith('.test') ||
+        host.contains(':') ||
+        RegExp(r'^[0-9.]+$').hasMatch(host)) {
+      throw const FormatException(
+        'Produccion requiere el dominio publico del API Gateway.',
+      );
+    }
+    return result;
+  }
+
   static Uri websocket(String api, {bool sockJs = false}) {
     const configured = String.fromEnvironment('WS_BASE_URL');
     final originUri = Uri.parse(origin(api));
@@ -37,7 +60,9 @@ class EndpointConfig {
         u.hasQuery ||
         u.hasFragment ||
         !['', '/'].contains(u.path) ||
-        (originUri.scheme == 'https' && u.scheme != 'wss')) {
+        (originUri.scheme == 'https' && u.scheme != 'wss') ||
+        (kReleaseMode &&
+            (u.host != originUri.host || u.port != originUri.port))) {
       throw const FormatException(
         'WS_BASE_URL requiere un origen WebSocket seguro.',
       );

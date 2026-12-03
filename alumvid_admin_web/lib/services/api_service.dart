@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../shared/gateway_client.dart';
 import '../shared/endpoint_config.dart';
 import '../shared/token_storage.dart';
 import 'dart:convert';
@@ -18,12 +20,23 @@ import '../models/retazo_pieza.dart';
 import '../models/espacio_ubicacion.dart';
 
 class ApiService {
+  static final _clients = Expando<http.Client>();
+  static http.Client get client => _clients[Zone.current] ??= GatewayClient(
+    origin: getBaseHost,
+    token: getToken,
+    unauthorized: clearLocalSession,
+  );
   static const String _prefHostKey = 'server_host_custom';
   static const String _prefTokenKey = 'admin_auth_token';
   static const String _prefUserKey = 'admin_user_data';
 
   // Obtiene el host base (configurable en settings o automatico)
   static Future<String> getBaseHost() async {
+    if (kReleaseMode && !kIsWeb) {
+      return EndpointConfig.productionOrigin(
+        const String.fromEnvironment('API_BASE_URL'),
+      );
+    }
     final prefs = await SharedPreferences.getInstance();
     final customHost = prefs.getString(_prefHostKey);
     if (customHost != null &&
@@ -80,6 +93,7 @@ class ApiService {
 
   static Future<void> clearLocalSession() async {
     await TokenStorage.delete(_prefTokenKey);
+    await TokenStorage.delete('auth_token');
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefUserKey);
   }
@@ -96,7 +110,7 @@ class ApiService {
       try {
         final host = await getBaseHost();
         final url = Uri.parse('$host/api/auth/me');
-        final res = await http
+        final res = await client
             .get(
               url,
               headers: {
@@ -141,7 +155,7 @@ class ApiService {
     final apiBase = await getApiBase();
     final url = Uri.parse('$apiBase/auth/login');
 
-    final response = await http
+    final response = await client
         .post(
           url,
           headers: {'Content-Type': 'application/json'},
@@ -191,7 +205,7 @@ class ApiService {
     String newPassword,
   ) async {
     final apiBase = await getApiBase();
-    final res = await http
+    final res = await client
         .post(
           Uri.parse('$apiBase/auth/password'),
           headers: await _headers(),
@@ -216,7 +230,7 @@ class ApiService {
       final apiBase = await getApiBase();
       final url = Uri.parse('$apiBase/auth/logout');
       final headers = await _headers();
-      await http
+      await client
           .post(url, headers: headers)
           .timeout(const Duration(seconds: 4));
     } catch (_) {}
@@ -234,7 +248,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 10));
     if (response.statusCode == 200) {
@@ -249,7 +263,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas/$id');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -263,7 +277,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/choferes');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -283,7 +297,7 @@ class ApiService {
     );
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .delete(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -304,7 +318,7 @@ class ApiService {
     );
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -319,7 +333,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas/$rutaId/chofer');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .put(url, headers: headers, body: jsonEncode({'choferId': choferId}))
         .timeout(const Duration(seconds: 8));
 
@@ -335,7 +349,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas/$rutaId/iniciar');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -350,7 +364,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas/$rutaId/completar');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -367,7 +381,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas/$rutaId/cancelar');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers, body: jsonEncode({'motivo': motivo}))
         .timeout(const Duration(seconds: 8));
 
@@ -383,7 +397,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/rutas/$rutaId');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .delete(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200 && response.statusCode != 204) {
@@ -399,7 +413,7 @@ class ApiService {
     );
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200) {
@@ -413,7 +427,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/despachos/$despachoId/cancelar');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers, body: jsonEncode({'motivo': motivo}))
         .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200) {
@@ -429,7 +443,7 @@ class ApiService {
     );
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200 && response.statusCode != 201) {
@@ -452,7 +466,7 @@ class ApiService {
     );
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .post(
           url,
           headers: headers,
@@ -480,7 +494,7 @@ class ApiService {
     final url = Uri.parse('$apiBase/logistica/despachos/$despachoId/evidencia');
     final headers = await _headers();
 
-    final response = await http
+    final response = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -494,7 +508,7 @@ class ApiService {
       final apiBase = await getApiBase();
       final url = Uri.parse('$apiBase/logistica/telemetria/activa');
       final headers = await _headers();
-      final response = await http
+      final response = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
@@ -518,7 +532,7 @@ class ApiService {
       final url = Uri.parse(
         'https://router.project-osrm.org/route/v1/driving/$origLon,$origLat;$destLon,$destLat?overview=full&geometries=geojson',
       );
-      final res = await http.get(url).timeout(const Duration(seconds: 6));
+      final res = await client.get(url).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         final routes = data['routes'] as List<dynamic>?;
@@ -561,7 +575,7 @@ class ApiService {
     final url = Uri.parse('$host/api/products?$params');
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200) {
@@ -582,7 +596,7 @@ class ApiService {
     final url = Uri.parse('$host/api/products');
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .post(url, headers: headers, body: jsonEncode(datos))
         .timeout(const Duration(seconds: 10));
 
@@ -601,7 +615,7 @@ class ApiService {
     final url = Uri.parse('$host/api/products/$id');
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .put(url, headers: headers, body: jsonEncode(datos))
         .timeout(const Duration(seconds: 10));
 
@@ -631,7 +645,7 @@ class ApiService {
       'reference': reference,
     };
 
-    final res = await http
+    final res = await client
         .post(url, headers: headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
 
@@ -653,7 +667,7 @@ class ApiService {
     );
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200) {
@@ -687,7 +701,7 @@ class ApiService {
     ).replace(queryParameters: queryParams);
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .get(uri, headers: headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200) {
@@ -707,7 +721,7 @@ class ApiService {
     final url = Uri.parse('$host/api/admin/users');
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200) {
@@ -738,7 +752,7 @@ class ApiService {
       'temporaryPassword': temporaryPassword,
     };
 
-    final res = await http
+    final res = await client
         .post(url, headers: headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200 || res.statusCode == 201) {
@@ -766,7 +780,7 @@ class ApiService {
       'active': active,
     };
 
-    final res = await http
+    final res = await client
         .put(url, headers: headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200) {
@@ -784,7 +798,7 @@ class ApiService {
     final url = Uri.parse('$host/api/admin/users/$id/password');
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .post(
           url,
           headers: headers,
@@ -805,7 +819,7 @@ class ApiService {
         '$apiBase/logistica/notificaciones/sesion-revocada',
       );
       final headers = await _headers();
-      await http
+      await client
           .post(url, headers: headers, body: jsonEncode({'userId': userId}))
           .timeout(const Duration(seconds: 5));
     } catch (_) {}
@@ -819,7 +833,7 @@ class ApiService {
     final headers = await _headers();
 
     final url = Uri.parse('$host/api/admin/users/$id');
-    final res = await http
+    final res = await client
         .delete(url, headers: headers)
         .timeout(const Duration(seconds: 10));
 
@@ -839,7 +853,7 @@ class ApiService {
     final url = Uri.parse('$host/api/admin/audit');
     final headers = await _headers();
 
-    final res = await http
+    final res = await client
         .get(url, headers: headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200) {
@@ -869,7 +883,7 @@ class ApiService {
       }).toString();
       final url = Uri.parse('$host/api/pedidos/orders?$query');
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
@@ -895,7 +909,7 @@ class ApiService {
         '$host/api/pedidos/clients?q=${Uri.encodeComponent(q)}&size=$size',
       );
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
@@ -922,7 +936,7 @@ class ApiService {
         '$host/api/retazos/products?q=${Uri.encodeComponent(q)}&page=$page&size=$size',
       );
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
@@ -948,7 +962,7 @@ class ApiService {
         '$host/api/retazos/products/$productoId/pieces?state=$state&size=50',
       );
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
@@ -974,7 +988,7 @@ class ApiService {
         '$host/api/retazos/products/$productoId/suggestions?extent=$extent',
       );
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
@@ -1020,7 +1034,7 @@ class ApiService {
       body['wasteWidthCm'] = wasteWidthCm ?? 0.0;
     }
 
-    final res = await http
+    final res = await client
         .post(url, headers: headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 200 || res.statusCode == 201) {
@@ -1053,7 +1067,7 @@ class ApiService {
         '$host/api/ubicaciones/spaces?q=${Uri.encodeComponent(q)}&page=$page&size=$size',
       );
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
@@ -1076,7 +1090,7 @@ class ApiService {
       final host = await getBaseHost();
       final url = Uri.parse('$host/api/ubicaciones/spaces/$spaceId/contents');
       final headers = await _headers();
-      final res = await http
+      final res = await client
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {

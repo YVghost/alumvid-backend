@@ -1,3 +1,5 @@
+import java.util.Base64
+import java.net.URI
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -12,6 +14,21 @@ val signingProperties = Properties()
 val signingFile = rootProject.file("key.properties")
 if (signingFile.exists()) signingProperties.load(FileInputStream(signingFile))
 val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+if (releaseRequested) {
+    val defines = (project.findProperty("dart-defines") as? String).orEmpty()
+        .split(",").filter { it.isNotBlank() }
+        .map { String(Base64.getDecoder().decode(it)) }
+    val api = defines.firstOrNull { it.startsWith("API_BASE_URL=") }
+        ?.substringAfter("=").orEmpty()
+    val uri = runCatching { URI(api) }.getOrNull()
+    val host = uri?.host.orEmpty()
+    if (uri?.scheme != "https" || !host.contains(".") ||
+        host.matches(Regex("[0-9.]+")) || host.endsWith(".local") ||
+        host.endsWith(".internal") || host.endsWith(".localhost") ||
+        uri?.userInfo != null || uri?.query != null || uri?.fragment != null) {
+        throw GradleException("Release requires --dart-define=API_BASE_URL=https://public-gateway-domain")
+    }
+}
 if (releaseRequested && !signingFile.exists()) throw GradleException("Release requires private android/key.properties and a production keystore. See docs/DEPLOYMENT.md.")
 
 android {
@@ -49,8 +66,7 @@ android {
     }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Release uses only the private production signing configuration.
             signingConfig = if (signingFile.exists()) signingConfigs.getByName("production") else null
         }
     }

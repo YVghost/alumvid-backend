@@ -33,6 +33,7 @@ class _MonitoreoScreenState extends State<MonitoreoScreen> {
   String? _error;
   DateTime? _actualizado;
   bool _primeraCarga = true;
+  bool _enCarga = false;
 
   @override
   void initState() {
@@ -48,6 +49,8 @@ class _MonitoreoScreenState extends State<MonitoreoScreen> {
   }
 
   Future<void> _cargar() async {
+    if (_enCarga || !mounted) return;
+    _enCarga = true;
     try {
       final res = await Future.wait([
         adm.ApiService.obtenerTelemetriaActiva(),
@@ -68,6 +71,8 @@ class _MonitoreoScreenState extends State<MonitoreoScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = limpiarError(e));
+    } finally {
+      _enCarga = false;
     }
   }
 

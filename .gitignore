@@ -70,3 +70,6 @@ entrega-pruebas/*.local.*
 backups/
 **/*.dump
 **/*.dump.sha256
+
+# Signed mobile delivery artifacts remain local.
+/entrega-pruebas/*-release.apk

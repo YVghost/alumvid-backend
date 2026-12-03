@@ -1,3 +1,4 @@
+import 'package:alumvid_admin_web/shared/gateway_client.dart';
 import 'package:alumvid_admin_web/shared/endpoint_config.dart';
 import 'package:alumvid_admin_web/shared/token_storage.dart';
 import 'dart:async';
@@ -9,12 +10,25 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
+  static final _clients = Expando<http.Client>();
+  static http.Client get client => _clients[Zone.current] ??= GatewayClient(
+    origin: () => EndpointConfig.origin(baseUrl),
+    token: getToken,
+    unauthorized: clearLocalSession,
+  );
   static String? _serverOverride;
   static String normalizeServer(String input) {
     return '${EndpointConfig.origin(input, requireTls: kReleaseMode)}/api/v1';
   }
 
   static Future<void> initialize() async {
+    if (kReleaseMode) {
+      EndpointConfig.productionOrigin(
+        const String.fromEnvironment('API_BASE_URL'),
+      );
+      _serverOverride = null;
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString('api_base_url');
     _serverOverride = null;
@@ -28,6 +42,9 @@ class ApiService {
   }
 
   static Future<void> setServer(String input) async {
+    if (kReleaseMode) {
+      throw StateError('El servidor de produccion no se puede cambiar.');
+    }
     final next = normalizeServer(input);
     await logout();
     final prefs = await SharedPreferences.getInstance();
@@ -65,6 +82,7 @@ class ApiService {
   /// Busca el backend en la red local del teléfono (misma Wi-Fi que la PC).
   /// Devuelve la URL encontrada (ya guardada como servidor) o null.
   static Future<String?> descubrirServidor() async {
+    if (kReleaseMode || Uri.parse(baseUrl).scheme == 'https') return null;
     // 1) El servidor actual sigue funcionando: no hace falta buscar.
     final actual = Uri.tryParse(baseUrl);
     if (actual != null &&
@@ -120,6 +138,9 @@ class ApiService {
 
   // --dart-define=API_BASE_URL=http://IP-del-servidor:8080/api/v1
   static String get baseUrl {
+    if (kReleaseMode) {
+      return '${EndpointConfig.productionOrigin(const String.fromEnvironment('API_BASE_URL'))}/api/v1';
+    }
     if (_serverOverride != null) return _serverOverride!;
     const configured = String.fromEnvironment('API_BASE_URL');
     if (kReleaseMode && configured.isEmpty) {
@@ -153,7 +174,7 @@ class ApiService {
     String password,
   ) async {
     final url = Uri.parse('$baseUrl/auth/login');
-    final response = await http
+    final response = await client
         .post(
           url,
           headers: {'Content-Type': 'application/json'},
@@ -213,7 +234,7 @@ class ApiService {
     final url = Uri.parse(
       '$baseUrl/logistica/choferes/$choferId/despachos-hoy',
     );
-    final response = await http.get(
+    final response = await client.get(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -231,7 +252,7 @@ class ApiService {
   static Future<List<dynamic>> obtenerRutasChofer(String choferId) async {
     final token = await getToken();
     final url = Uri.parse('$baseUrl/logistica/choferes/$choferId/rutas');
-    final response = await http.get(
+    final response = await client.get(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -249,7 +270,7 @@ class ApiService {
   static Future<Map<String, dynamic>> obtenerRutaPorId(String rutaId) async {
     final token = await getToken();
     final url = Uri.parse('$baseUrl/logistica/rutas/$rutaId');
-    final response = await http.get(
+    final response = await client.get(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -273,7 +294,7 @@ class ApiService {
     final url = Uri.parse(
       '$baseUrl/logistica/rutas/$rutaId/optimizar-chofer?latitud=$latitud&longitud=$longitud',
     );
-    final response = await http.post(
+    final response = await client.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -301,7 +322,7 @@ class ApiService {
     try {
       final token = await getToken();
       final url = Uri.parse('$baseUrl/logistica/telemetria');
-      await http
+      await client
           .post(
             url,
             headers: {
@@ -335,7 +356,9 @@ class ApiService {
       final url = Uri.parse(
         'https://router.project-osrm.org/route/v1/driving/$origenLon,$origenLat;$destLon,$destLat?overview=full&geometries=geojson',
       );
-      final response = await http.get(url).timeout(const Duration(seconds: 8));
+      final response = await client
+          .get(url)
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final routes = data['routes'] as List<dynamic>?;
@@ -404,7 +427,7 @@ class ApiService {
     final url = Uri.parse(
       '$baseUrl/logistica/despachos/$despachoId/aceptar-inicio',
     );
-    final response = await http.post(
+    final response = await client.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -437,7 +460,7 @@ class ApiService {
     final url = Uri.parse(
       '$baseUrl/logistica/despachos/$despachoId/reintentar',
     );
-    final response = await http.post(
+    final response = await client.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -469,7 +492,7 @@ class ApiService {
   ) async {
     final token = await getToken();
     final url = Uri.parse('$baseUrl/logistica/despachos/$despachoId/cancelar');
-    final response = await http.post(
+    final response = await client.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -497,7 +520,7 @@ class ApiService {
     final url = Uri.parse(
       '$baseUrl/logistica/despachos/$despachoId/cerrar-entrega',
     );
-    final response = await http.post(
+    final response = await client.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -529,7 +552,7 @@ class ApiService {
   }) async {
     final token = await getToken();
     final url = Uri.parse('$baseUrl/auth/password');
-    final response = await http.post(
+    final response = await client.post(
       url,
       headers: {
         'Content-Type': 'application/json',
@@ -558,7 +581,7 @@ class ApiService {
 
     try {
       final url = Uri.parse('$baseUrl/auth/me');
-      final response = await http
+      final response = await client
           .get(
             url,
             headers: {
@@ -568,10 +591,24 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 4));
 
-      return response.statusCode == 200;
+      return response.statusCode != 401;
     } catch (_) {
       // Si hay error de red temporal, no expulsamos
       return true;
+    }
+  }
+
+  static Future<void> clearLocalSession() async {
+    await TokenStorage.delete('auth_token');
+    await TokenStorage.delete('admin_auth_token');
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in [
+      'driver_id',
+      'driver_name',
+      'driver_email',
+      'admin_user_data',
+    ]) {
+      await prefs.remove(key);
     }
   }
 
@@ -580,7 +617,7 @@ class ApiService {
     final token = await getToken();
     try {
       if (token != null && token.isNotEmpty) {
-        await http
+        await client
             .post(
               Uri.parse('$baseUrl/auth/logout'),
               headers: {'Authorization': 'Bearer $token'},

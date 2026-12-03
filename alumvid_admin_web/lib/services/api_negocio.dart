@@ -1,3 +1,4 @@
+import '../shared/gateway_client.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -56,10 +57,10 @@ class Api {
     late http.Response res;
     try {
       res = await switch (method) {
-        'GET' => http.get(uri, headers: headers),
-        'POST' => http.post(uri, headers: headers, body: payload),
-        'PUT' => http.put(uri, headers: headers, body: payload),
-        'DELETE' => http.delete(uri, headers: headers),
+        'GET' => ApiService.client.get(uri, headers: headers),
+        'POST' => ApiService.client.post(uri, headers: headers, body: payload),
+        'PUT' => ApiService.client.put(uri, headers: headers, body: payload),
+        'DELETE' => ApiService.client.delete(uri, headers: headers),
         _ => throw ArgumentError(method),
       }.timeout(_timeout);
     } catch (e) {
@@ -73,15 +74,14 @@ class Api {
       return text.isEmpty ? null : jsonDecode(text);
     }
     if (res.statusCode == 401) await ApiService.clearLocalSession();
-    var mensaje = switch (res.statusCode) {
-      401 => 'Tu sesión venció. Vuelve a iniciar sesión.',
-      403 => 'No tienes permisos para esta operación.',
-      404 => 'No se encontró el registro solicitado.',
-      _ => 'El servidor rechazó la operación (HTTP ${res.statusCode}).',
-    };
+    var mensaje = httpMessage(res.statusCode);
     try {
       final data = jsonDecode(text);
-      if (data is Map && (data['message'] ?? data['error']) != null) {
+      if (res.statusCode < 500 &&
+          res.statusCode != 401 &&
+          res.statusCode != 403 &&
+          data is Map &&
+          (data['message'] ?? data['error']) != null) {
         mensaje = (data['message'] ?? data['error']).toString();
       }
     } catch (_) {}
