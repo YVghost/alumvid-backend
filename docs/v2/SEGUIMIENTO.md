@@ -83,7 +83,7 @@ flowchart LR
 | 1 Tema | Dos modos, controles duplicados | apariencia.dart; tres modos persistentes, observador de brillo y ajuste exclusivo de perfil/configuracion | No | Analisis limpio; pruebas de persistencia, sistema y preferencia manual aprobadas |
 | 1 Navegacion y layout | Roles seleccionables, perfil duplicado en Mas, ancho limitado | home_shell.dart, admin_dashboard_screen.dart e inventario_modulo.dart; union de accesos actuales, Mas separado, ancho completo | No | 23 pruebas moviles (2 omitidas); 40 web; 25 responsive en los 3 modos y 4 tamanos. Migracion backend de permisos aun pendiente |
 | 1 Validaciones | Reglas parciales por formulario; telefonos ya admiten fijo/movil en usuarios | Pendiente auditoria de todos los formularios | No | Pendiente |
-| 2 Autorizacion | Multirol, sin extras | Rol principal, permisos granulares, master, recursos, sesiones/WS, UI | Usuarios nueva; sin modificar V1 | Pendiente |
+| 2 Autorizacion | Multirol, sin extras | Implementado para endpoints existentes: rol unico, grupos, master, recursos, costos y sesiones/WS; ver ROLES_Y_PERMISOS.md | Usuarios V2 nueva; V1 y PostGIS intactos | 143 backend aprobadas, 1 omitida; 25 movil y 43 web aprobadas; funciones de fases posteriores pendientes |
 | 3 Catalogo | Producto y referencia unica | Maestros, variantes canonicas, foto persistente, catalogo/tabla, filtros | Inventario/retazos nuevas | Pendiente |
 | 4 Compras/bodega | Proveedor texto, espacios basicos | Proveedores, compras, recepciones parciales, plano, traslados, ajustes aprobables | Nuevas por dominio | Pendiente |
 | 5 Pedidos/retazos | Parciales e idempotencia existentes | Variantes, sobrante explicito, cancelacion/retorno fisico, filtros y saldos | Pedidos/retazos nuevas | Pendiente |
@@ -223,3 +223,17 @@ La instalacion anterior del usuario se mantuvo intacta: se utilizo otro AVD.
 Historial incremental: 0a959e1 auditoria; dbfec5b base visual. El siguiente commit
 registra la correccion GPS y esta evidencia. Ninguna fila pendiente equivale a
 funcionalidad implementada por existir en el documento de requisitos.
+
+## Continuacion: fase 2 implementada para los modulos existentes
+
+El estado vigente de roles/permisos, migracion, contratos, limites y pruebas esta
+en [ROLES_Y_PERMISOS.md](ROLES_Y_PERMISOS.md). Los apartados de la entrega visual
+anterior describen su estado en ese momento; la navegacion actual ya consume los
+permisos efectivos y no la union de varios roles como modelo nuevo.
+
+Permanecen pendientes las fases 3 a 9 y la parte restante de validaciones/redisenos.
+No se presenta la V2 completa como terminada ni se recomienda un redeploy todavia.
+
+La fase 2 incluye una APK de revision firmada e instalada en el AVD de QA;
+version, hash y limites de validacion en ROLES_Y_PERMISOS.md. Las funcionalidades
+de permisos correspondientes a modulos futuros no se consideran implementadas.
