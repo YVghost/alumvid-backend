@@ -132,7 +132,11 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       } catch (e) {
         // Si cambiamos de red, el servidor guardado ya no responde: buscarlo y reintentar.
-        if (!ApiService.esErrorDeConexion(e) || !mounted || Uri.parse(ApiService.baseUrl).scheme == 'https') rethrow;
+        if (!ApiService.esErrorDeConexion(e) ||
+            !mounted ||
+            Uri.parse(ApiService.baseUrl).scheme == 'https') {
+          rethrow;
+        }
         if (!await _buscarServidor()) return;
         res = await ApiService.login(
           _emailController.text.trim(),
@@ -205,7 +209,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SelectorTema(compacto: true),
                     ],
                   ),
                   const SizedBox(height: 36),

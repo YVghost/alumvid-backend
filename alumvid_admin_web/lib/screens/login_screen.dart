@@ -169,7 +169,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const Spacer(),
-                      const SelectorTema(),
                     ],
                   ),
                   const SizedBox(height: 52),

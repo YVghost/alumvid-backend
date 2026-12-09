@@ -199,6 +199,7 @@ class _InventarioModuloState extends State<InventarioModulo>
 
   Widget _productos() {
     return AnchoLegible(
+      max: double.infinity,
       child: Column(
         children: [
           Padding(

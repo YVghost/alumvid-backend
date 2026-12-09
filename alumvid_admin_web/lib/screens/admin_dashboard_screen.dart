@@ -881,8 +881,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  if (!compact) const SelectorTema(),
-                  if (!compact) const SizedBox(height: 16),
                   Material(
                     type: MaterialType.transparency,
                     child: ListTile(
@@ -914,108 +912,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _mostrarDialogoConfiguracion() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: AppTheme.surfaceCard),
-        ),
-        title: Row(
-          children: [
-            Icon(
-              Icons.settings_rounded,
-              color: AppTheme.primaryLight,
-              size: 20,
-            ),
-            SizedBox(width: 8),
-            Text(
-              'Ecosistema AlumVid',
-              style: TextStyle(
-                color: AppTheme.textMain,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+        title: const Text('Perfil y configuracion'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.user.fullName,
+                style: Theme.of(ctx).textTheme.titleMedium,
               ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Microservicios Conectados:',
-              style: TextStyle(
-                color: AppTheme.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const _SysTag(label: 'Gateway: 8080'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'Usuarios: 8081'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'Inventario: 8082'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'Logística: 8083'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'Retazos: 8084'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'Pedidos: 8087'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'Ubicaciones: 8086'),
-            const SizedBox(height: 3),
-            const _SysTag(label: 'PostGIS 3.4 Activo'),
-            Divider(color: AppTheme.surfaceCard, height: 20),
-            Row(
-              children: [
-                Text(
-                  'Estado Streaming: ',
-                  style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                ),
-                Text(
-                  _wsService.isConnected
-                      ? 'WebSocket Activo'
-                      : 'Polling Activo',
-                  style: TextStyle(
-                    color: _wsService.isConnected
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFFF59E0B),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(widget.user.email),
+              const SizedBox(height: 24),
+              const Text('Apariencia'),
+              const SizedBox(height: 8),
+              const SelectorTema(),
+            ],
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'Cerrar',
-              style: TextStyle(color: AppTheme.primaryLight),
-            ),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-            ),
-            icon: const Icon(Icons.logout, size: 14),
-            label: const Text('Cerrar Sesión'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _cerrarSesion();
-            },
+            child: const Text('Cerrar'),
           ),
         ],
       ),
     );
   }
 
-  // CABECERA SUPERIOR - ESTILO CLEAN (MOCKUP)
   Widget _buildTopBar({bool movil = false}) {
     final titles = _titulosPestana;
     return Container(
@@ -1062,7 +990,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           SizedBox(width: movil ? 4 : 20),
-          if (!movil) const SelectorTema(compacto: true),
           IconButton(
             tooltip: 'Actualizar datos',
             onPressed: _inicializarDatos,
@@ -1076,6 +1003,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           PopupMenuButton<String>(
             tooltip: 'Menú de usuario',
             onSelected: (value) {
+              if (value == 'configuracion') _mostrarDialogoConfiguracion();
               if (value == 'logout') _cerrarSesion();
               if (value == 'clave') {
                 cambiarMiClave(context, alTerminar: _cerrarSesion);
@@ -1084,6 +1012,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             },
             itemBuilder: (_) => [
               PopupMenuItem(enabled: false, child: Text(widget.user.email)),
+              const PopupMenuItem(
+                value: 'configuracion',
+                child: Text('Perfil y configuracion'),
+              ),
               const PopupMenuItem(
                 value: 'clave',
                 child: Text('Cambiar contraseña'),
@@ -1601,39 +1533,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SysTag extends StatelessWidget {
-  final String label;
-
-  const _SysTag({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    Theme.of(context); // Rebuild semantic colors when the appearance changes.
-
-    return Row(
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: const BoxDecoration(
-            color: Color(0xFF10B981),
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            color: AppTheme.textMuted,
-            fontSize: 9,
-            fontFamily: 'monospace',
-          ),
-        ),
-      ],
     );
   }
 }

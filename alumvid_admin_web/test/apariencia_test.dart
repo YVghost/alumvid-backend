@@ -9,10 +9,26 @@ void main() {
     await Apariencia.instancia.cargar();
   });
   test('Theme preference survives a reload', () async {
-    expect(Apariencia.instancia.modo, ThemeMode.light);
+    expect(Apariencia.instancia.modo, ThemeMode.system);
     await Apariencia.instancia.cambiar(ThemeMode.dark);
     await Apariencia.instancia.cargar();
     expect(Apariencia.instancia.modo, ThemeMode.dark);
+  });
+  testWidgets('Automatico sigue sistema y conserva la eleccion manual', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await Apariencia.instancia.cambiar(ThemeMode.system);
+    expect(Apariencia.instancia.esOscuro, isTrue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    expect(Apariencia.instancia.esOscuro, isFalse);
+    await Apariencia.instancia.cambiar(ThemeMode.dark);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    expect(Apariencia.instancia.esOscuro, isTrue);
+    await Apariencia.instancia.cambiar(ThemeMode.system);
+    await Apariencia.instancia.cargar();
+    expect(Apariencia.instancia.modo, ThemeMode.system);
   });
   test('Both palettes keep readable text on their main surfaces', () {
     for (final dark in [false, true]) {

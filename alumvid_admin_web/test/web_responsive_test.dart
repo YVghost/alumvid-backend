@@ -1,3 +1,5 @@
+import 'package:alumvid_admin_web/shared/adaptable.dart';
+import 'package:alumvid_admin_web/shared/tema.dart';
 import 'dart:convert';
 
 import 'package:alumvid_admin_web/models/user.dart';
@@ -127,7 +129,13 @@ Future<void> _tamano(WidgetTester tester, Size size) async {
   addTearDown(tester.view.reset);
 }
 
-Widget _app(Widget home) => MaterialApp(theme: AppTheme.lightTheme, home: home);
+ThemeMode _testMode = ThemeMode.light;
+Widget _app(Widget home) => MaterialApp(
+  theme: AppTheme.lightTheme,
+  darkTheme: TemaAlumVid.oscuro,
+  themeMode: _testMode,
+  home: home,
+);
 
 Future<void> _esperar(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -153,130 +161,148 @@ void main() {
     expect(fmtArea(21960), '2,20 m² (21960 cm²)');
   });
 
-  for (final (nombre, size) in [
-    ('teléfono pequeño', const Size(360, 740)),
-    ('teléfono', const Size(390, 844)),
-    ('tableta', const Size(820, 1180)),
-    ('computador', const Size(1440, 900)),
-  ]) {
-    testWidgets('Dashboard sin desbordes en $nombre', (tester) async {
-      await _tamano(tester, size);
-      await http.runWithClient(() async {
-        await tester.pumpWidget(_app(AdminDashboardScreen(user: _admin)));
-        await _esperar(tester);
-        expect(tester.takeException(), isNull);
-
-        final movil = size.width < 700;
-        // En teléfono el menú lateral es un menú desplegable.
-        expect(find.byTooltip('Menú'), movil ? findsOneWidget : findsNothing);
-        expect(find.text('Piezas y retazos'), findsNothing);
-
-        for (final modulo in [
-          'Pedidos',
-          'Bodega',
-          'Rutas y entregas',
-          'Despachos',
-          'Usuarios',
-          'Inventario',
-        ]) {
-          if (movil) {
-            await tester.tap(find.byTooltip('Menú'));
-            await _esperar(tester);
-          }
-          // Con el menú compacto (solo íconos) el nombre está en el tooltip.
-          final porTexto = find.text(modulo);
-          await tester.tap(
-            porTexto.evaluate().isNotEmpty
-                ? porTexto.last
-                : find.byTooltip(modulo).last,
-          );
+  for (final mode in ThemeMode.values) {
+    for (final (nombre, size) in [
+      ('teléfono pequeño', const Size(360, 740)),
+      ('teléfono', const Size(390, 844)),
+      ('tableta', const Size(820, 1180)),
+      ('computador', const Size(1440, 900)),
+    ]) {
+      testWidgets('Dashboard sin desbordes en $nombre / ${mode.name}', (
+        tester,
+      ) async {
+        _testMode = mode;
+        await Apariencia.instancia.cambiar(mode);
+        await _tamano(tester, size);
+        await http.runWithClient(() async {
+          await tester.pumpWidget(_app(AdminDashboardScreen(user: _admin)));
           await _esperar(tester);
-          expect(tester.takeException(), isNull, reason: modulo);
-        }
+          expect(tester.takeException(), isNull);
 
-        // Retazos dentro de inventario.
-        expect(find.text('Buscar retazos'), findsOneWidget);
-        await tester.tap(find.text('Buscar retazos'));
-        await _esperar(tester);
-        expect(find.textContaining('120 × 183 cm'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          final movil = size.width < 700;
+          // En teléfono el menú lateral es un menú desplegable.
+          expect(find.byTooltip('Menú'), movil ? findsOneWidget : findsNothing);
+          expect(find.text('Piezas y retazos'), findsNothing);
 
-        await tester.pumpWidget(const SizedBox.shrink());
-        await _esperar(tester);
-      }, () => _backend);
-    });
+          for (final modulo in [
+            'Pedidos',
+            'Bodega',
+            'Rutas y entregas',
+            'Despachos',
+            'Usuarios',
+            'Inventario',
+          ]) {
+            if (movil) {
+              await tester.tap(find.byTooltip('Menú'));
+              await _esperar(tester);
+            }
+            // Con el menú compacto (solo íconos) el nombre está en el tooltip.
+            final porTexto = find.text(modulo);
+            await tester.tap(
+              porTexto.evaluate().isNotEmpty
+                  ? porTexto.last
+                  : find.byTooltip(modulo).last,
+            );
+            await _esperar(tester);
+            expect(tester.takeException(), isNull, reason: modulo);
+          }
 
-    testWidgets('Producto con retazos: desglose y ficha en $nombre', (
-      tester,
-    ) async {
-      await _tamano(tester, size);
-      await http.runWithClient(() async {
-        await tester.pumpWidget(
-          _app(InventarioModulo(permisos: Permisos(_admin), conRetazos: true)),
-        );
-        await _esperar(tester);
-        await tester.tap(find.text('Vidrio claro 6 mm'));
-        await _esperar(tester);
-        expect(find.byType(ProductoDetalle), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          if (size.width >= 1440) {
+            expect(
+              tester.getSize(find.byType(AnchoLegible).first).width,
+              greaterThan(1100),
+              reason: 'Inventario aprovecha el area de escritorio',
+            );
+          }
+          // Retazos dentro de inventario.
+          expect(find.text('Buscar retazos'), findsOneWidget);
+          await tester.tap(find.text('Buscar retazos'));
+          await _esperar(tester);
+          expect(find.textContaining('120 × 183 cm'), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        // Completas agrupadas y retazos con área y porcentaje.
-        Future<void> ver(Finder f) => tester.scrollUntilVisible(
-          f,
-          150,
-          scrollable: find.byType(Scrollable).last,
-        );
-        await ver(find.textContaining('PLANCHAS COMPLETAS (2)'));
-        await ver(find.textContaining('244 × 183 cm  × 2'));
-        await ver(find.textContaining('RETAZOS (2)'));
-        await ver(find.textContaining('2,20 m² (21960 cm²) · R1'));
-        expect(find.text('49,18 %'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await _esperar(tester);
+        }, () => _backend);
+      });
 
-        // Entrar al retazo seleccionado.
-        await tester.scrollUntilVisible(
-          find.text('40 × 183 cm'),
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
-        await tester.tap(find.text('40 × 183 cm'));
-        await _esperar(tester);
-        expect(find.byType(FichaPieza), findsOneWidget);
-        expect(
-          find.textContaining('40 cm × 183 cm = 7320 cm²'),
-          findsOneWidget,
-        );
-        expect(find.text('Retazo'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+      testWidgets(
+        'Producto con retazos: desglose y ficha en $nombre / ${mode.name}',
+        (tester) async {
+          _testMode = mode;
+          await Apariencia.instancia.cambiar(mode);
+          await _tamano(tester, size);
+          await http.runWithClient(() async {
+            await tester.pumpWidget(
+              _app(
+                InventarioModulo(permisos: Permisos(_admin), conRetazos: true),
+              ),
+            );
+            await _esperar(tester);
+            await tester.tap(find.text('Vidrio claro 6 mm'));
+            await _esperar(tester);
+            expect(find.byType(ProductoDetalle), findsOneWidget);
+            expect(tester.takeException(), isNull);
 
-        // Y del retazo a la pieza de la que salió.
-        final origen = find.descendant(
-          of: find.byType(FichaPieza),
-          matching: find.text('120 × 183 cm'),
-        );
-        await tester.scrollUntilVisible(
-          origen,
-          120,
-          scrollable: find
-              .descendant(
-                of: find.byType(FichaPieza),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
-        await tester.ensureVisible(origen);
-        await _esperar(tester);
-        await tester.tap(origen);
-        await _esperar(tester);
-        expect(
-          find.textContaining('120 cm × 183 cm = 21960 cm²'),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
+            // Completas agrupadas y retazos con área y porcentaje.
+            Future<void> ver(Finder f) => tester.scrollUntilVisible(
+              f,
+              150,
+              scrollable: find.byType(Scrollable).last,
+            );
+            await ver(find.textContaining('PLANCHAS COMPLETAS (2)'));
+            await ver(find.textContaining('244 × 183 cm  × 2'));
+            await ver(find.textContaining('RETAZOS (2)'));
+            await ver(find.textContaining('2,20 m² (21960 cm²) · R1'));
+            expect(find.text('49,18 %'), findsOneWidget);
+            expect(tester.takeException(), isNull);
 
-        await tester.pumpWidget(const SizedBox.shrink());
-        await _esperar(tester);
-      }, () => _backend);
-    });
+            // Entrar al retazo seleccionado.
+            await tester.scrollUntilVisible(
+              find.text('40 × 183 cm'),
+              200,
+              scrollable: find.byType(Scrollable).last,
+            );
+            await tester.tap(find.text('40 × 183 cm'));
+            await _esperar(tester);
+            expect(find.byType(FichaPieza), findsOneWidget);
+            expect(
+              find.textContaining('40 cm × 183 cm = 7320 cm²'),
+              findsOneWidget,
+            );
+            expect(find.text('Retazo'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+
+            // Y del retazo a la pieza de la que salió.
+            final origen = find.descendant(
+              of: find.byType(FichaPieza),
+              matching: find.text('120 × 183 cm'),
+            );
+            await tester.scrollUntilVisible(
+              origen,
+              120,
+              scrollable: find
+                  .descendant(
+                    of: find.byType(FichaPieza),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            await tester.ensureVisible(origen);
+            await _esperar(tester);
+            await tester.tap(origen);
+            await _esperar(tester);
+            expect(
+              find.textContaining('120 cm × 183 cm = 21960 cm²'),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+
+            await tester.pumpWidget(const SizedBox.shrink());
+            await _esperar(tester);
+          }, () => _backend);
+        },
+      );
+    }
   }
 }

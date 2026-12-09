@@ -78,8 +78,8 @@ flowchart LR
 | Fase / requisito | Estado inicial | Implementacion / archivos | Migracion | Pruebas / estado final |
 | --- | --- | --- | --- | --- |
 | 0 Auditoria | Sin trazabilidad V2 | Este informe, requisitos, inventario de archivos | No | Auditoria inicial completada; PDFs y version productiva no verificados |
-| 1 Tema | Dos modos, controles duplicados | Pendiente | No | Pendiente |
-| 1 Navegacion y layout | Roles seleccionables, perfil duplicado en Mas, ancho limitado | Pendiente | No | Pendiente |
+| 1 Tema | Dos modos, controles duplicados | apariencia.dart; tres modos persistentes, observador de brillo y ajuste exclusivo de perfil/configuracion | No | Analisis limpio; pruebas de persistencia, sistema y preferencia manual aprobadas |
+| 1 Navegacion y layout | Roles seleccionables, perfil duplicado en Mas, ancho limitado | home_shell.dart, admin_dashboard_screen.dart e inventario_modulo.dart; union de accesos actuales, Mas separado, ancho completo | No | 23 pruebas moviles (2 omitidas); 40 web; 25 responsive en los 3 modos y 4 tamanos. Migracion backend de permisos aun pendiente |
 | 1 Validaciones | Reglas parciales por formulario; telefonos ya admiten fijo/movil en usuarios | Pendiente auditoria de todos los formularios | No | Pendiente |
 | 2 Autorizacion | Multirol, sin extras | Rol principal, permisos granulares, master, recursos, sesiones/WS, UI | Usuarios nueva; sin modificar V1 | Pendiente |
 | 3 Catalogo | Producto y referencia unica | Maestros, variantes canonicas, foto persistente, catalogo/tabla, filtros | Inventario/retazos nuevas | Pendiente |
@@ -110,3 +110,28 @@ vigentes aun cuando esta tabla agrupe sus tareas.
 7. Pruebas web y APK con misma clave y version creciente.
 8. Ante fallo revertir imagenes solo si esquema mantiene compatibilidad; si no,
    restaurar backup de AlumVid en ventana coordinada. No tocar el otro proyecto.
+
+## Entrega incremental: base visual, no V2 terminada
+
+Esta entrega no habilita en produccion el nuevo modelo de permisos. Hasta fase 2
+la navegacion sigue respetando la union de los roles previamente autorizados por
+el backend. No se deducen permisos nuevos ni se cambia la autorizacion mediante
+botones. Por compatibilidad se conserva el metodo Sesion.vista para consumidores
+existentes; HomeShell ya no lo usa ni lee la preferencia antigua de selector.
+
+Tema de sistema predeterminado en instalaciones sin preferencia; valores dark y
+light guardados conservan su significado. El observador actualiza AppColors al
+cambiar brillo del sistema. La configuracion empresarial ya no muestra como
+estado real una lista fija de microservicios/puertos: esos textos no comprobaban
+su disponibilidad. Se conservan la configuracion y las acciones funcionales.
+
+Pruebas ejecutadas en esta fase: pub get, analyze y test de ambos Flutter.
+No se ejecutan escrituras en produccion. No se ejecutan pruebas backend nuevas
+porque esta fase no modifica Java, SQL ni infraestructura; toda la regresion
+backend V2 continua pendiente. Las pruebas de permisos existentes prueban el
+modelo heredado, no el modelo V2 aun sin implementar.
+
+Las pruebas responsive usan datos simulados aislados SOLO dentro del proceso de
+tests. No son registros ni indicadores empresariales reales. Se verifico el
+ancho del inventario superior a 1100px en viewport1440, sin estrechar detalles y
+formularios de lectura. Son pruebas de renderizado, no capturas de produccion.

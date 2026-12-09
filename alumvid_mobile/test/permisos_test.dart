@@ -93,81 +93,66 @@ void main() {
     expect(s.roles, ['VENDEDOR', 'CHOFER']);
   });
 
-  group('Navegación por rol', () {
+  group('Navegacion unificada', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
-
     Future<void> abrir(WidgetTester t, List<String> roles) async {
       await t.pumpWidget(
         MaterialApp(
-          theme: AppTheme.dark,
+          theme: AppTheme.light,
           home: HomeShell(sesion: sesionCon(roles)),
         ),
       );
       await t.pump(const Duration(milliseconds: 100));
     }
 
-    String? etiqueta(Widget w) => w is NavigationDestination ? w.label : null;
+    List<String> etiquetas(WidgetTester t) => t
+        .widgetList<NavigationDestination>(find.byType(NavigationDestination))
+        .map((d) => d.label)
+        .toList();
 
-    testWidgets('VENDEDOR: cinco pestañas sin "Más"', (t) async {
+    testWidgets('Ventas tiene principales y Mas separado del perfil', (
+      t,
+    ) async {
       await abrir(t, ['VENDEDOR']);
-      final labels = t
-          .widgetList(find.byType(NavigationDestination))
-          .map(etiqueta)
-          .toList();
-      expect(labels, ['Inicio', 'Inventario', 'Pedidos', 'Piezas', 'Bodega']);
-    });
-
-    testWidgets('ADMINISTRADOR: módulos extra agrupados en "Más"', (t) async {
-      await abrir(t, ['ADMINISTRADOR']);
-      final labels = t
-          .widgetList(find.byType(NavigationDestination))
-          .map(etiqueta)
-          .toList();
-      expect(labels, ['Inicio', 'Inventario', 'Pedidos', 'Piezas', 'Más']);
+      expect(etiquetas(t), ['Inicio', 'Pedidos', 'Inventario', 'Más']);
+      expect(find.byType(SelectorTema), findsNothing);
       await t.tap(find.text('Más'));
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.text('Usuarios'), findsOneWidget);
-      expect(find.text('Inventario'), findsWidgets);
+      expect(find.text('Piezas'), findsOneWidget);
+      expect(find.text('Bodega'), findsOneWidget);
+      expect(find.byType(SelectorTema), findsNothing);
+      expect(find.text('Cerrar sesión'), findsNothing);
+    });
+    testWidgets('Funciones adicionales no requieren selector ni otra sesion', (
+      t,
+    ) async {
+      await abrir(t, ['VENDEDOR', 'CHOFER']);
+      expect(find.byKey(const Key('selector-rol')), findsNothing);
+      expect(etiquetas(t), ['Inicio', 'Pedidos', 'Inventario', 'Más']);
+      await t.tap(find.text('Más'));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('Mis rutas'), findsOneWidget);
+      expect(find.text('Usuarios'), findsNothing);
     });
     testWidgets(
-      'Cambiar el rol muestra solo sus pestañas y mantiene inventario',
-      (t) async {
-        await abrir(t, ['VENDEDOR', 'CHOFER']);
-        await t.tap(find.byKey(const Key('selector-rol')));
-        await t.pumpAndSettle();
-        await t.tap(find.text('Chofer').last);
-        await t.pump(const Duration(milliseconds: 100));
-        final labels = t
-            .widgetList<NavigationDestination>(
-              find.byType(NavigationDestination),
-            )
-            .map((d) => d.label)
-            .toList();
-        expect(labels, ['Inicio', 'Inventario', 'Mis rutas', 'Crear rutas']);
-        expect(find.text('Usuarios'), findsNothing);
-        expect(find.text('Pedidos'), findsNothing);
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('alumvid_active_role_u1'), 'CHOFER');
-      },
-    );
-    testWidgets(
-      'Una cuenta con un solo rol restaura su selección sin errores',
+      'Preferencia antigua de vista no oculta funciones autorizadas',
       (t) async {
         SharedPreferences.setMockInitialValues({
           'alumvid_active_role_u1': 'CHOFER',
         });
-        await abrir(t, ['CHOFER']);
-        await t.pump();
+        await abrir(t, ['VENDEDOR', 'CHOFER']);
+        expect(etiquetas(t), contains('Pedidos'));
         expect(t.takeException(), isNull);
-        expect(
-          t
-              .widgetList<NavigationDestination>(
-                find.byType(NavigationDestination),
-              )
-              .map((d) => d.label),
-          ['Inicio', 'Inventario', 'Mis rutas', 'Crear rutas'],
-        );
       },
     );
+    testWidgets('Apariencia solo esta dentro del perfil', (t) async {
+      await abrir(t, ['ADMINISTRADOR']);
+      expect(find.byType(SelectorTema), findsNothing);
+      await t.tap(find.byTooltip('Perfil y configuracion'));
+      await t.pumpAndSettle();
+      expect(find.byType(SelectorTema), findsOneWidget);
+      expect(find.text('Auto'), findsOneWidget);
+      expect(find.text('Usuarios'), findsNothing);
+    });
   });
 }

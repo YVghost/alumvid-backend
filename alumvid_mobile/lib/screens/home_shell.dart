@@ -1,5 +1,4 @@
 import 'package:alumvid_admin_web/shared/gateway_client.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 import '../core/sesion.dart';
@@ -33,22 +32,22 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const _maxPestanas = 5;
-
-  String? _rolActivo;
-  Sesion get _vista => widget.sesion.vista(_rolActivo);
+  Sesion get _vista => widget.sesion;
   List<Modulo> get _modulos => _vista.modulos;
-  bool get _conMas => _modulos.length > _maxPestanas;
-  List<Modulo> get _principales =>
-      _conMas ? _modulos.take(_maxPestanas - 1).toList() : _modulos;
+  List<Modulo> get _principales => [
+    for (final modulo in [Modulo.inicio, Modulo.pedidos, Modulo.inventario])
+      if (_modulos.contains(modulo)) modulo,
+    if (!_modulos.contains(Modulo.pedidos) &&
+        _modulos.contains(Modulo.misRutas))
+      Modulo.misRutas,
+  ];
   List<Modulo> get _extra =>
-      _conMas ? _modulos.skip(_maxPestanas - 1).toList() : const [];
-  String get _claveRol => 'alumvid_active_role_${widget.sesion.usuario.id}';
+      _modulos.where((m) => !_principales.contains(m)).toList();
+  bool get _conMas => _extra.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    _restaurarRol();
     GatewayClient.sessionExpired.addListener(_sesionExpirada);
   }
 
@@ -71,34 +70,6 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     GatewayClient.sessionExpired.removeListener(_sesionExpirada);
     super.dispose();
-  }
-
-  Future<void> _restaurarRol() async {
-    final prefs = await SharedPreferences.getInstance();
-    final rol = prefs.getString(_claveRol);
-    if (mounted && rol != null && widget.sesion.roles.contains(rol)) {
-      _cambiarRol(rol, guardar: false);
-    }
-  }
-
-  void _cambiarRol(String? rol, {bool guardar = true}) {
-    if (rol != null && !widget.sesion.roles.contains(rol)) return;
-    setState(() {
-      _rolActivo = rol;
-      _indice = 0;
-      _visitadas.clear();
-      _visitadas.add(0);
-    });
-    if (guardar) _guardarRol(rol);
-  }
-
-  Future<void> _guardarRol(String? rol) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (rol == null) {
-      await prefs.remove(_claveRol);
-    } else {
-      await prefs.setString(_claveRol, rol);
-    }
   }
 
   int _indice = 0;
@@ -164,143 +135,44 @@ class _HomeShellState extends State<HomeShell> {
     final s = widget.sesion;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: _PerfilContenido(
-            sesion: s,
-            onCerrarSesion: () {
-              Navigator.pop(ctx);
-              _cerrarSesion();
-            },
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: _PerfilContenido(
+              sesion: s,
+              onCerrarSesion: () {
+                Navigator.pop(ctx);
+                _cerrarSesion();
+              },
+            ),
           ),
         ),
       ),
     );
   }
 
-  String _nombreRol(String? rol) => switch (rol) {
-    'ADMINISTRADOR' => 'Administración',
-    'VENDEDOR' => 'Ventas',
-    'BODEGUERO' => 'Bodega',
-    'CHOFER' => 'Chofer',
-    _ => 'Todos mis roles',
-  };
   Widget _cabeceraTrabajo() => Container(
     padding: const EdgeInsets.fromLTRB(18, 8, 14, 12),
     decoration: BoxDecoration(
       color: AppColors.surface,
       border: Border(bottom: BorderSide(color: AppColors.border)),
     ),
-    child: Column(
+    child: Row(
       children: [
-        Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: Apariencia.instancia.esOscuro
-                    ? AppColors.primary.withValues(alpha: .18)
-                    : AppColors.lavender,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(
-                Icons.layers_outlined,
-                color: AppColors.primary,
-                size: 21,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'AlumVid',
-                style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.7,
-                ),
-              ),
-            ),
-            const SelectorTema(compacto: true),
-            IconButton(
-              tooltip: 'Perfil y sesión',
-              onPressed: _perfil,
-              icon: AvatarIniciales(widget.sesion.usuario.fullName, radio: 17),
-            ),
-          ],
+        Icon(Icons.layers_outlined, color: AppColors.primary),
+        const SizedBox(width: 10),
+        const Expanded(
+          child: Text(
+            'AlumVid',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          ),
         ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ESPACIO DE TRABAJO',
-                    style: TextStyle(
-                      color: AppColors.textDim,
-                      fontSize: 9,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Vista por rol',
-                    style: TextStyle(
-                      color: AppColors.text,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.cardHigh,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  key: const Key('selector-rol'),
-                  value: widget.sesion.roles.length == 1
-                      ? widget.sesion.roles.first
-                      : _rolActivo ?? 'TODOS',
-                  borderRadius: BorderRadius.circular(14),
-                  icon: Icon(Icons.expand_more, color: AppColors.textMuted),
-                  style: TextStyle(
-                    color: AppColors.text,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  items: [
-                    if (widget.sesion.roles.length > 1)
-                      const DropdownMenuItem(
-                        value: 'TODOS',
-                        child: Text('Todos mis roles'),
-                      ),
-                    if (widget.sesion.roles.length == 1)
-                      DropdownMenuItem(
-                        value: widget.sesion.roles.first,
-                        child: Text(_nombreRol(widget.sesion.roles.first)),
-                      ),
-                    if (widget.sesion.roles.length > 1)
-                      for (final rol in widget.sesion.roles)
-                        DropdownMenuItem(
-                          value: rol,
-                          child: Text(_nombreRol(rol)),
-                        ),
-                  ],
-                  onChanged: (value) =>
-                      _cambiarRol(value == 'TODOS' ? null : value),
-                ),
-              ),
-            ),
-          ],
+        IconButton(
+          tooltip: 'Perfil y configuracion',
+          onPressed: _perfil,
+          icon: AvatarIniciales(widget.sesion.usuario.fullName, radio: 17),
         ),
       ],
     ),
@@ -325,7 +197,6 @@ class _HomeShellState extends State<HomeShell> {
               _cabeceraTrabajo(),
               Expanded(
                 child: IndexedStack(
-                  key: ValueKey(_rolActivo),
                   index: _indice,
                   children: [
                     for (var i = 0; i < _totalPestanas; i++)
@@ -407,16 +278,6 @@ class _MasScreen extends StatelessWidget {
                     onTap: () => onAbrir(m),
                   ),
               ],
-            ),
-          ),
-          const SeccionTitulo('Cuenta'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: _PerfilContenido(
-                sesion: sesion,
-                onCerrarSesion: onCerrarSesion,
-              ),
             ),
           ),
         ],
