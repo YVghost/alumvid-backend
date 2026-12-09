@@ -1,3 +1,4 @@
+import '../modulos/dashboards/dashboards_modulo.dart';
 import '../shared/gateway_client.dart';
 import '../shared/tema.dart';
 import 'dart:async';
@@ -66,7 +67,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       _currentUser = next;
-      _selectedTabIndex = 6;
+      _selectedTabIndex = 8;
     });
   }
 
@@ -76,7 +77,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // 0 = Monitoreo, 1 = Despachos, 2 = Rutas, 3 = Pedidos,
   // 5 = Bodega, 6 = Inventario (incluye retazos), 7 = Usuarios
-  int _selectedTabIndex = 6;
+  int _selectedTabIndex = 8;
   int _mobileMapSubIndex = 0; // Para vista 0 en móvil: 0 = Mapa, 1 = Rutas
 
   List<Ruta> _rutas = [];
@@ -663,6 +664,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Map<String, String> get _titulosPestana {
     switch (_selectedTabIndex) {
+      case 8:
+        return {
+          'title': 'Centro de control',
+          'subtitle': 'Indicadores y reportes empresariales',
+        };
       case 0:
         return {
           'title': 'Monitoreo Cartográfico en Tiempo Real',
@@ -772,6 +778,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // BARRA LATERAL (SIDEBAR) SLIM & ELEGANTE - NO INVASIVA
   Widget _buildSlimSidebar({bool enMenu = false}) {
     final entries = <(int, String, IconData, Color)>[
+      (8, 'Dashboards', Icons.space_dashboard_outlined, AppColors.lavender),
       (6, 'Inventario', Icons.inventory_2_outlined, AppColors.sky),
       (3, 'Pedidos', Icons.receipt_long_outlined, AppColors.lavender),
       (5, 'Bodega', Icons.grid_view_outlined, AppColors.mint),
@@ -1131,6 +1138,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // VISTA ACTIVA
   Widget _buildContenidoPestanaActiva() {
     switch (_selectedTabIndex) {
+      case 8:
+        return ConTemaAlumVid(child: DashboardsModulo(user: _currentUser));
       case 0:
         return _buildVistaMonitoreoGps();
       case 1:

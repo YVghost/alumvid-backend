@@ -45,6 +45,7 @@ public class GatewayPermissionFilter extends OncePerRequestFilter {
         if(path.startsWith("/api/products")||path.startsWith("/api/inventario"))return grants.contains("INVENTORY_READ");
         if(path.startsWith("/api/retazos"))return grants.contains("REMNANTS_READ");
         if(path.startsWith("/api/ubicaciones"))return grants.contains("INVENTORY_READ");
+        if(path.startsWith("/api/pedidos/dashboards"))return grants.contains("DASHBOARD_READ");
         if(path.startsWith("/api/pedidos"))return grants.contains("ORDERS_READ")||grants.contains("ROUTE_OWN_READ")||grants.contains("ROUTE_READ_ALL");
         if(path.startsWith("/api/logistica/")||path.startsWith("/api/v1/logistica/"))return grants.stream().anyMatch(p->p.startsWith("ROUTE_")||p.equals("GPS_READ_ALL")||p.equals("USERS_MANAGE"));
         return false;

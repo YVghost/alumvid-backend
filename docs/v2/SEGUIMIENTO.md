@@ -237,3 +237,10 @@ No se presenta la V2 completa como terminada ni se recomienda un redeploy todavi
 La fase 2 incluye una APK de revision firmada e instalada en el AVD de QA;
 version, hash y limites de validacion en ROLES_Y_PERMISOS.md. Las funcionalidades
 de permisos correspondientes a modulos futuros no se consideran implementadas.
+
+## Dashboards administrativos
+
+Centro de control en web y Android: implementado sobre las fuentes existentes.
+Ver [DASHBOARDS.md](DASHBOARDS.md) para formulas, filtros, exportaciones y fuentes
+pendientes. Esto no completa compras, vehiculos ni seguimiento GPS de las fases
+anteriores. La actualizacion no vuelve a cargar ni vacia datos operativos.

@@ -14,4 +14,9 @@ class GatewayPermissionFilterTest {
    assertTrue(GatewayPermissionFilter.allowed("/api/admin/audit",Set.of("AUDIT_READ")));
    assertFalse(GatewayPermissionFilter.allowed("/api/admin/users",Set.of("AUDIT_READ")));
  }
+ @Test void businessReportsRequireTheirOwnPermission() {
+   assertFalse(GatewayPermissionFilter.allowed("/api/pedidos/dashboards",Set.of("ORDERS_READ")));
+   assertFalse(GatewayPermissionFilter.allowed("/api/pedidos/dashboards/export/pdf",Set.of("COST_READ","ORDERS_READ")));
+   assertTrue(GatewayPermissionFilter.allowed("/api/pedidos/dashboards",Set.of("DASHBOARD_READ")));
+ }
 }

@@ -1,0 +1,73 @@
+package com.alumvid.pedidos;
+import java.util.*;
+import java.nio.file.*;
+import java.time.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.*;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+import org.flywaydb.core.Flyway;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties={"app.expiry-enabled=false","DASHBOARD_LOGISTICS_ZONE=UTC"}) @AutoConfigureMockMvc
+@Import(DashboardIntegrationTest.Authentication.class) @Transactional
+class DashboardIntegrationTest {
+    static final PostgreSQLContainer<?> PG=new PostgreSQLContainer<>(DockerImageName.parse("postgis/postgis:16-3.4").asCompatibleSubstituteFor("postgres"));
+    @TestConfiguration static class Authentication {
+        @Bean @Primary AuthClient fakeAuth(){return new AuthClient("http://127.0.0.1:1"){@Override Identity identity(String token){String role=token.equals("Bearer admin")?"ADMINISTRADOR":"VENDEDOR";return new Identity(UUID.randomUUID(),"QA","QA",Set.of(role),false,true,false,role.equals("ADMINISTRADOR")?Set.of("DASHBOARD_READ","ORDERS_READ"):Set.of("ORDERS_READ"));}};}
+    }
+    @DynamicPropertySource static void database(DynamicPropertyRegistry r){
+        PG.start();for(String module:List.of("inventario","retazos","ubicaciones","logistica"))Flyway.configure().dataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword()).schemas(module).defaultSchema(module).locations("filesystem:"+Path.of("../"+module+"-service/src/main/resources/db/migration").toAbsolutePath().normalize().toString().replace('\\','/')).load().migrate();
+        r.add("spring.datasource.url",PG::getJdbcUrl);r.add("spring.datasource.username",PG::getUsername);r.add("spring.datasource.password",PG::getPassword);
+    }
+    @Autowired DashboardService dashboard;@Autowired JdbcTemplate db;@Autowired MockMvc mvc;
+    DashboardService.Filters filters(String category,String space){return new DashboardService.Filters(LocalDate.now(DashboardService.ECUADOR).minusDays(7),null,category,"","",space,"","","");}
+    UUID product;
+    @BeforeEach void seed(){
+        product=UUID.randomUUID();db.update("INSERT INTO inventario.product(id,code,name,category,unit,min_stock,stock,pieces_managed,location) VALUES (?,?,?,'ALUMINIO','UNIDAD',2,1.5,true,'A1')",product,"QA-ALU","Perfil QA");
+        db.update("INSERT INTO retazos.material_format(product_id,kind,full_length_m,created_by) VALUES (?,'ALUMINIO',6.4,?)",product,UUID.randomUUID());
+        db.update("INSERT INTO retazos.piece(id,product_id,length_m,location) VALUES (?,?,6.4,'A1'),(?,?,3.2,'RA1')",UUID.randomUUID(),product,UUID.randomUUID(),product);
+        db.update("INSERT INTO inventario.product(id,code,name,category,unit,min_stock,stock) VALUES (?,'QA-OTRO','Metro QA','ACCESORIOS','METRO',0,3)",UUID.randomUUID());
+    }
+    @SuppressWarnings("unchecked") Map<String,Object> section(Map<String,Object> d,String key){return (Map<String,Object>)((Map<String,Object>)d.get("sections")).get(key);}
+    @SuppressWarnings("unchecked") Object value(Map<String,Object> d,String section,String key){return ((List<Map<String,Object>>)section(d,section).get("metrics")).stream().filter(x->x.get("key").equals(key)).findFirst().orElseThrow().get("value");}
+    @Test void countsOnlyRemnantsAndKeepsUnitsSeparate(){var d=dashboard.load(filters("",""));assertEquals(1,((Number)value(d,"general","remnants")).intValue());assertNull(value(d,"general","adjustments"));assertNull(value(d,"logistica","evidence"));assertEquals(2,((Number)value(d,"inventario","products")).intValue());assertEquals(7,((Map<?,?>)d.get("sections")).size());assertEquals(1L,((Number)dashboard.records(filters("",""),"low-stock",0).get("total")).longValue());}
+    @SuppressWarnings("unchecked") @Test void categoryAndSpaceFiltersRespectActualEquivalentStock(){var d=dashboard.load(filters("ALUMINIO","RA1"));var charts=(Map<String,Object>)section(d,"inventario").get("charts");var rows=(List<Map<String,Object>>)charts.get("Existencias por categoria y unidad");assertEquals(1,rows.size());assertEquals(0,new java.math.BigDecimal("0.5").compareTo((java.math.BigDecimal)rows.getFirst().get("value")));assertEquals(1,((Number)dashboard.records(filters("ALUMINIO","RA1"),"remnants",0).get("total")).intValue());}
+    @Test void rejectsInvalidDatesAndPagination(){assertThrows(PedidosError.class,()->new DashboardService.Filters(LocalDate.of(2026,12,10),LocalDate.of(2026,12,1),null,null,null,null,null,null,null));assertThrows(PedidosError.class,()->new DashboardService.Filters(LocalDate.of(2020,1,1),LocalDate.of(2026,1,1),null,null,null,null,null,null,null));assertThrows(PedidosError.class,()->dashboard.records(filters("",""),"products",-1));}
+    @Test void protectsReportsAndExports()throws Exception{
+        mvc.perform(get("/api/pedidos/dashboards")).andExpect(status().isUnauthorized());
+        for(String path:List.of("/api/pedidos/dashboards","/api/pedidos/dashboards/export/xlsx","/api/pedidos/dashboards/export/pdf","/api/pedidos/dashboards/records/products"))mvc.perform(get(path).header("Authorization","Bearer seller")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/pedidos/dashboards").header("Authorization","Bearer admin")).andExpect(status().isOk()).andExpect(jsonPath("$.timezone").value("America/Guayaquil"));
+    }
+    @Test void exportsRealDataAndDefinitions()throws Exception{
+        var data=dashboard.load(filters("ALUMINIO",""));var dir=Path.of("target/dashboard-exports");Files.createDirectories(dir);
+        for(String format:List.of("xlsx","pdf")){
+            var response=mvc.perform(get("/api/pedidos/dashboards/export/"+format).param("section","inventario").param("category","ALUMINIO").header("Authorization","Bearer admin")).andExpect(status().isOk()).andReturn().getResponse();assertTrue(response.getContentAsByteArray().length>500);Files.write(dir.resolve("inventario."+format),response.getContentAsByteArray());
+        }
+        assertThrows(PedidosError.class,()->DashboardExport.render(data,"invalid","xlsx"));
+        byte[] escaped=DashboardExport.xlsx(List.of(List.of("=HYPERLINK(\"https://invalid\")","<texto>&")));assertTrue(escaped.length>100);
+    }
+    @SuppressWarnings("unchecked") @Test void groupsHistoricalEventsByEcuadorDateNotUtc(){
+        for(String timestamp:List.of("2026-12-01T04:59:59Z","2026-12-01T05:00:00Z"))db.update("INSERT INTO pedidos.sale_order(id,client_name,delivery_mode,total,created_by,created_at) VALUES (?,'Cliente QA','RETIRO',0,?,?::timestamptz)",UUID.randomUUID(),UUID.randomUUID(),timestamp);
+        var f=new DashboardService.Filters(LocalDate.of(2026,12,1),LocalDate.of(2026,12,1),"","","","","","","");
+        var charts=(Map<String,Object>)section(dashboard.load(f),"general").get("charts");var rows=(List<Map<String,Object>>)charts.get("Pedidos por dia");assertEquals(1,rows.size());assertEquals("2026-12-01",rows.getFirst().get("label"));assertEquals(1,((Number)rows.getFirst().get("value")).intValue());
+    }
+    @SuppressWarnings("unchecked") @Test void treatsLegacyLogisticsDatesInTheirSourceZone(){
+        for(String timestamp:List.of("2026-12-01 04:59:59","2026-12-01 05:00:00"))db.update("INSERT INTO logistica.rutas(id,codigo_ruta,estado,fecha_creacion) VALUES (?,?,'PENDIENTE',?::timestamp)",UUID.randomUUID(),UUID.randomUUID().toString(),timestamp);
+        var f=new DashboardService.Filters(LocalDate.of(2026,12,1),LocalDate.of(2026,12,1),"","","","","","","");
+        var charts=(Map<String,Object>)section(dashboard.load(f),"logistica").get("charts");var rows=(List<Map<String,Object>>)charts.get("Rutas por estado");assertEquals(1,rows.size());assertEquals(1,((Number)rows.getFirst().get("value")).intValue());
+    }
+    @SuppressWarnings("unchecked") @Test void spaceDoesNotIncludeReservationFromAnotherRack(){
+        for(var row:db.queryForList("SELECT id,length_m FROM retazos.piece WHERE product_id=?",product))db.update("INSERT INTO inventario.stock_reservation(id,order_id,product_id,piece_id,quantity) VALUES (?,?,?,?,?)",UUID.randomUUID(),UUID.randomUUID(),product,row.get("id"),((java.math.BigDecimal)row.get("length_m")).divide(new java.math.BigDecimal("6.4")));
+        var charts=(Map<String,Object>)section(dashboard.load(filters("ALUMINIO","RA1")),"inventario").get("charts");var rows=(List<Map<String,Object>>)charts.get("Reservado por categoria y unidad");assertEquals(1,rows.size());assertEquals(0,new java.math.BigDecimal("0.5").compareTo((java.math.BigDecimal)rows.getFirst().get("value")));assertEquals(0,((Number)dashboard.records(filters("ALUMINIO","RA1"),"unreserved",0).get("total")).intValue());
+    }
+}

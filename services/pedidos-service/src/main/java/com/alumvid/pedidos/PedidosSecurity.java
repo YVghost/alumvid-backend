@@ -33,6 +33,7 @@ class PedidosSecurity {
         };
         return http.csrf(c->c.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/api/pedidos/dashboards", "/api/pedidos/dashboards/**").hasAuthority("DASHBOARD_READ")
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/pedidos/orders/*","/api/pedidos/shipments/*/items").hasAnyAuthority("ORDERS_READ","ROUTE_OWN_READ","ROUTE_READ_ALL")
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/pedidos/deliveries/pending").hasAnyAuthority("ORDERS_READ","ROUTE_READ_ALL")
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/**").hasAuthority("ORDERS_READ")

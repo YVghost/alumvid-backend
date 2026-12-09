@@ -1,7 +1,7 @@
 param(
     [string]$Flutter = "flutter",
-    [int]$BuildNumber = 20261211,
-    [string]$BuildName = "1.1.0-dev.3"
+    [int]$BuildNumber = 20261212,
+    [string]$BuildName = "1.1.0-dev.4"
 )
 $ErrorActionPreference = "Stop"
 $taskRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent

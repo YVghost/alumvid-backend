@@ -1,3 +1,4 @@
+import 'package:alumvid_admin_web/modulos/dashboards/dashboards_modulo.dart';
 import 'dart:async';
 import 'package:alumvid_admin_web/services/api_service.dart' as shared;
 import 'package:alumvid_admin_web/shared/gateway_client.dart';
@@ -135,7 +136,10 @@ class _HomeShellState extends State<HomeShell> {
   Widget _pantalla(Modulo m) {
     final s = _vista;
     return switch (m) {
-      Modulo.inicio => InicioScreen(sesion: s, onIrA: _irA, onPerfil: _perfil),
+      Modulo.inicio =>
+        s.esAdmin && s.usuario.can('DASHBOARD_READ')
+            ? DashboardsModulo(user: s.usuario)
+            : InicioScreen(sesion: s, onIrA: _irA, onPerfil: _perfil),
       Modulo.misRutas => RutasScreen(choferData: s.datos),
       Modulo.monitoreo => MonitoreoScreen(permisos: s.permisos),
       Modulo.rutas => RutasModulo(permisos: s.permisos),
