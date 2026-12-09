@@ -43,7 +43,7 @@ public class Bootstrap implements CommandLineRunner {
             "+593999999999",
             name.trim(),
             passwords.encode(password),
-            EnumSet.allOf(Users.Role.class),
+            EnumSet.of(Users.Role.ADMINISTRADOR),
             true,
             true,
             false // El bootstrap inicial ya tiene clave configurada

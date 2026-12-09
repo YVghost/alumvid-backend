@@ -30,6 +30,7 @@ public class LogisticaController {
 
     private final LogisticaService logisticaService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final com.alumvid.logistica.repository.DespachoRepository telemetryDispatches;
     private final Map<String, TelemetriaGpsPayload> ultimasUbicaciones = new ConcurrentHashMap<>();
 
     @GetMapping("/health")
@@ -47,13 +48,13 @@ public class LogisticaController {
 
     @GetMapping("/choferes/{idChofer}/rutas")
     public List<RutaResponse> listarRutasPorChofer(@PathVariable UUID idChofer) {
-        Sesion.exigirPropietario(idChofer);
+        Sesion.exigirConsulta(idChofer);
         return logisticaService.listarRutasPorChofer(idChofer);
     }
 
     @GetMapping("/choferes/{idChofer}/despachos-hoy")
     public List<DespachoResponse> listarDespachosHoyChofer(@PathVariable UUID idChofer) {
-        Sesion.exigirPropietario(idChofer);
+        Sesion.exigirConsulta(idChofer);
         return logisticaService.listarDespachosHoyChofer(idChofer);
     }
 
@@ -100,6 +101,7 @@ public class LogisticaController {
 
     @PostMapping("/rutas/{id}/iniciar")
     public RutaResponse iniciarRuta(@PathVariable UUID id) {
+        Sesion.exigirPropietario(logisticaService.choferDeRuta(id));
         return logisticaService.aceptarEIniciarRutaConsolidada(id);
     }
 
@@ -110,6 +112,7 @@ public class LogisticaController {
 
     @PostMapping("/rutas/{id}/completar")
     public RutaResponse completarRutaConsolidada(@PathVariable UUID id) {
+        Sesion.exigirPropietario(logisticaService.choferDeRuta(id));
         return logisticaService.completarRutaConsolidada(id);
     }
 
@@ -160,21 +163,22 @@ public class LogisticaController {
 
     @GetMapping("/despachos/{id}/evidencia")
     public EvidenciaPodResponse obtenerEvidenciaPod(@PathVariable UUID id) {
+        if(!Sesion.actor().can("ORDERS_READ") && !Sesion.actor().can("ROUTE_READ_ALL"))Sesion.exigirPropietario(logisticaService.choferDeDespacho(id));
         return logisticaService.obtenerEvidenciaPod(id);
     }
 
     // ---------------------------------------------------------------- telemetría
 
+    @org.springframework.transaction.annotation.Transactional(readOnly=true)
     @PostMapping("/telemetria")
     public Map<String, Object> recibirTelemetriaHttp(@RequestBody TelemetriaGpsPayload payload) {
         var actor = Sesion.actor();
         if (payload == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ubicación vacía");
-        if (!actor.admin()) {
-            // Un chofer solo publica su propia ubicación.
-            payload.setChoferId(actor.id());
-            payload.setChoferNombre(actor.fullName());
-        }
-        if (payload.getTimestamp() == null) payload.setTimestamp(System.currentTimeMillis());
+        if (payload == null || payload.getDespachoId() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Selecciona un despacho asignado");
+        var dispatch=telemetryDispatches.findById(payload.getDespachoId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Despacho no encontrado"));
+        com.alumvid.logistica.security.TelemetryRules.validate(dispatch,actor,payload.getLatitud(),payload.getLongitud(),payload.getTimestamp());
+        payload.setChoferId(dispatch.getChofer().getId());
+        payload.setChoferNombre(dispatch.getChofer().getNombre());
         if (payload.getChoferId() != null) ultimasUbicaciones.put(payload.getChoferId().toString(), payload);
         if (payload.getDespachoId() != null) {
             messagingTemplate.convertAndSend("/topic/despachos/" + payload.getDespachoId() + "/ubicacion", payload);

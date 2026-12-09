@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PedidosIntegrationTest {
     static final PostgreSQLContainer<?> PG=new PostgreSQLContainer<>("postgres:16-alpine");
     static final AuthClient.Identity ADMIN=identity("ADMINISTRADOR",false),SELLER=identity("VENDEDOR",false),WAREHOUSE=identity("BODEGUERO",false);
-    static AuthClient.Identity identity(String role,boolean temp) {return new AuthClient.Identity(UUID.randomUUID(),"TEST","Operador",Set.of(role),false,true,temp);}
+    static AuthClient.Identity identity(String role,boolean temp) {return new AuthClient.Identity(UUID.randomUUID(),"TEST","Operador",Set.of(role),false,true,temp,switch(role){case "ADMINISTRADOR"->Set.of("INVENTORY_READ","CATALOG_CREATE","CATALOG_UPDATE","VARIANTS_MANAGE","PRODUCT_PHOTO_WRITE","PRODUCT_DEACTIVATE","STOCK_RECEIVE","STOCK_ADJUST","LOCATIONS_MANAGE","MATERIAL_MOVE","REMNANTS_READ","REMNANTS_WRITE","ORDERS_READ","ORDERS_CREATE","ORDERS_CANCEL","ORDERS_PREPARE","ORDERS_DISPATCH","ORDERS_PICKUP","RETURNS_RECEIVE","CLIENTS_MANAGE","PURCHASES_CREATE","SUPPLIERS_MANAGE","COST_READ","DASHBOARD_READ","AUDIT_READ","ROUTE_OWN_READ","ROUTE_START","ROUTE_EXECUTE","DELIVERY_CONFIRM","DELIVERY_EVIDENCE","INCIDENT_WRITE","DELIVERY_FAIL","ROUTE_RETURN","ROUTE_FINISH","ROUTE_READ_ALL","ROUTE_CREATE","ROUTE_PLAN","ROUTE_ASSIGN","ROUTE_UPDATE","ROUTE_RESCHEDULE","GPS_READ_ALL");case "VENDEDOR"->Set.of("INVENTORY_READ","REMNANTS_READ","ORDERS_READ","ORDERS_CREATE","ORDERS_CANCEL","ORDERS_PICKUP","CLIENTS_MANAGE","PURCHASES_CREATE","SUPPLIERS_MANAGE","COST_READ");case "BODEGUERO"->Set.of("INVENTORY_READ","CATALOG_CREATE","CATALOG_UPDATE","VARIANTS_MANAGE","PRODUCT_PHOTO_WRITE","STOCK_RECEIVE","LOCATIONS_MANAGE","MATERIAL_MOVE","REMNANTS_READ","REMNANTS_WRITE","ORDERS_READ","ORDERS_PREPARE","ORDERS_DISPATCH","ORDERS_PICKUP","RETURNS_RECEIVE","STOCK_ADJUST_REQUEST");case "CHOFER"->Set.of("ROUTE_OWN_READ","ROUTE_START","ROUTE_EXECUTE","DELIVERY_CONFIRM","DELIVERY_EVIDENCE","INCIDENT_WRITE","DELIVERY_FAIL","ROUTE_RETURN","ROUTE_FINISH");default->Set.of();});}
     @TestConfiguration static class Authentication {
         @Bean @Primary AuthClient fakeAuth(){return new AuthClient("http://127.0.0.1:1") {@Override Identity identity(String token){return switch(token){case "Bearer admin"->ADMIN;case "Bearer seller"->SELLER;case "Bearer warehouse"->WAREHOUSE;case "Bearer driver"->PedidosIntegrationTest.identity("CHOFER",false);case "Bearer temporary"->PedidosIntegrationTest.identity("ADMINISTRADOR",true);default->throw new PedidosError(401,"Token invalido");};}};}
     }
@@ -248,6 +248,16 @@ class PedidosIntegrationTest {
         for(String action:List.of("prepare","start-preparation","dispatch"))mvc.perform(post("/api/pedidos/orders/"+UUID.randomUUID()+"/"+action).header("Authorization","Bearer driver").contentType("application/json").content("{\"requestId\":\""+UUID.randomUUID()+"\",\"reason\":\"Prueba\"}")).andExpect(status().isForbidden());
         var command=new PedidosApi.Action(UUID.randomUUID(),"Despacho protegido");
         assertEquals(403,assertThrows(PedidosError.class,()->service.dispatchForShipment(UUID.randomUUID(),command,identity("CHOFER",false),UUID.randomUUID())).status);
+    }
+
+    @Test void ownOrderReadRequiresAnActualAssignedShipment() {
+        UUID p=product("2"),order=create(List.of(line(p,"1")),false);
+        var driver=new AuthClient.Identity(UUID.randomUUID(),"QA","Driver",Set.of("CHOFER"),false,true,false,Set.of("ROUTE_OWN_READ"));
+        assertEquals(403,assertThrows(PedidosError.class,()->service.getAuthorized(order,driver)).status);
+        db.update("INSERT INTO pedidos.commercial_shipment(id,order_id,request_id,fingerprint,driver_id,logistics_order_id,dispatch_id,route_id,reason,created_by,created_by_name) VALUES (?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),order,UUID.randomUUID(),"QA",driver.id(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),"QA shipment scope",ADMIN.id(),"QA");
+        assertNotNull(service.getAuthorized(order,driver).get("order"));
+        var other=new AuthClient.Identity(UUID.randomUUID(),"QA","Other",Set.of("CHOFER"),false,true,false,Set.of("ROUTE_OWN_READ"));
+        assertEquals(403,assertThrows(PedidosError.class,()->service.getAuthorized(order,other)).status);
     }
 
 }

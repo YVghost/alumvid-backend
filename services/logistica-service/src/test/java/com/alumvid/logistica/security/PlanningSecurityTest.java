@@ -21,10 +21,11 @@ class PlanningSecurityTest {
     @MockitoBean AuthClient auth;
     @MockitoBean LogisticaService service;
     @MockitoBean SimpMessagingTemplate messages;
+    @MockitoBean com.alumvid.logistica.repository.DespachoRepository telemetryDispatches;
     static final UUID DRIVER=UUID.randomUUID(),OTHER=UUID.randomUUID();
     @BeforeEach void identities() {
         for(String role:List.of("ADMINISTRADOR","BODEGUERO","CHOFER","VENDEDOR")) {
-            when(auth.identity("Bearer "+role)).thenReturn(new AuthClient.Identity(DRIVER,"TEST","Usuario",Set.of(role),false,true,false));
+            when(auth.identity("Bearer "+role)).thenReturn(new AuthClient.Identity(DRIVER,"TEST","Usuario",Set.of(role),false,true,false,role.equals("ADMINISTRADOR")?Set.of("ROUTE_CREATE","ROUTE_READ_ALL","ROUTE_UPDATE"):role.equals("CHOFER")?Set.of("ROUTE_OWN_READ","ROUTE_EXECUTE"):Set.of()));
         }
         when(service.crearRuta(any())).thenReturn(new RutaResponse());
         when(service.listarRutas()).thenReturn(List.of());when(service.listarRutasPorChofer(any())).thenReturn(List.of());
@@ -32,8 +33,18 @@ class PlanningSecurityTest {
     void create(String role,UUID driver,int expected) throws Exception {
         mvc.perform(post("/api/v1/logistica/rutas").header("Authorization","Bearer "+role).contentType("application/json").content("{\"choferId\":\""+driver+"\"}")).andExpect(status().is(expected));
     }
-    @Test void adminAndWarehouseCreateRoutesForAvailableDrivers() throws Exception {create("ADMINISTRADOR",OTHER,201);create("BODEGUERO",OTHER,201);}
-    @Test void driverCreatesOwnRouteButNeverAnotherDrivers() throws Exception {create("CHOFER",DRIVER,201);create("CHOFER",OTHER,403);}
+    @Test void onlyAdministratorsCoordinateByDefault() throws Exception {create("ADMINISTRADOR",OTHER,201);create("BODEGUERO",OTHER,403);}
+    @Test void driverNeedsExplicitCoordinationEvenForOwnRoute() throws Exception {create("CHOFER",DRIVER,403);create("CHOFER",OTHER,403);}
+    @Test void sellerCanCoordinateWithoutBecomingAdminOrDriver() throws Exception {
+        when(auth.identity("Bearer VENDEDOR")).thenReturn(new AuthClient.Identity(DRIVER,"TEST","Ventas",Set.of("VENDEDOR"),false,true,false,Set.of("ROUTE_CREATE","ROUTE_READ_ALL")));
+        create("VENDEDOR",OTHER,201);
+        mvc.perform(delete("/api/v1/logistica/rutas/"+OTHER).header("Authorization","Bearer VENDEDOR")).andExpect(status().isForbidden());
+    }
+    @Test void delegatedDriverCannotReadSomeoneElsesRoute() throws Exception {
+        when(auth.identity("Bearer VENDEDOR")).thenReturn(new AuthClient.Identity(DRIVER,"TEST","Ventas",Set.of("VENDEDOR"),false,true,false,Set.of("ROUTE_OWN_READ","ROUTE_EXECUTE")));
+        when(service.choferDeRuta(OTHER)).thenReturn(UUID.randomUUID());
+        mvc.perform(get("/api/v1/logistica/rutas/"+OTHER).header("Authorization","Bearer VENDEDOR")).andExpect(status().isForbidden());
+    }
     @Test void sellerCannotCreateRoutes() throws Exception {create("VENDEDOR",DRIVER,403);}
     @Test void driverRouteListIsScopedToTheirOwnId() throws Exception {
         mvc.perform(get("/api/v1/logistica/rutas").header("Authorization","Bearer CHOFER")).andExpect(status().isOk());

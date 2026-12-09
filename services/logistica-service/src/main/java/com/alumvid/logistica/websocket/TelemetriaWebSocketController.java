@@ -18,7 +18,10 @@ import org.springframework.stereotype.Controller;
 public class TelemetriaWebSocketController {
 
     private final SimpMessagingTemplate messagingTemplate;
+    private final com.alumvid.logistica.security.AuthClient authorization;
+    private final com.alumvid.logistica.repository.DespachoRepository dispatches;
 
+    @org.springframework.transaction.annotation.Transactional(readOnly=true)
     @MessageMapping("/telemetria/enviar")
     public void recibirYRetransmitirTelemetria(@Payload TelemetriaGpsPayload payload, java.security.Principal principal) {
         if (payload == null || payload.getDespachoId() == null) {
@@ -26,12 +29,11 @@ public class TelemetriaWebSocketController {
         }
 
         if (!(principal instanceof org.springframework.security.core.Authentication authentication)
-                || !(authentication.getPrincipal() instanceof com.alumvid.logistica.security.AuthClient.Identity actor)) return;
-        if (!actor.admin()) {payload.setChoferId(actor.id());payload.setChoferNombre(actor.fullName());}
-        // Si no viene timestamp, asignar el timestamp del servidor
-        if (payload.getTimestamp() == null) {
-            payload.setTimestamp(System.currentTimeMillis());
-        }
+                || !(authentication.getCredentials() instanceof String token)) return;
+        var actor=authorization.identity(token);
+        var dispatch=dispatches.findById(payload.getDespachoId()).orElseThrow(()->new org.springframework.security.access.AccessDeniedException("Despacho no encontrado"));
+        com.alumvid.logistica.security.TelemetryRules.validate(dispatch,actor,payload.getLatitud(),payload.getLongitud(),payload.getTimestamp());
+        payload.setChoferId(dispatch.getChofer().getId());payload.setChoferNombre(dispatch.getChofer().getNombre());
 
         // 1. Difusion especifica para el despacho particular que el admin esta monitoreando
         String canalDespacho = "/topic/despachos/" + payload.getDespachoId() + "/ubicacion";

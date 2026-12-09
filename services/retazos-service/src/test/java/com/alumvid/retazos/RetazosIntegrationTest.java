@@ -28,7 +28,7 @@ class RetazosIntegrationTest {
     static final PostgreSQLContainer<?> PG=new PostgreSQLContainer<>("postgres:16-alpine");
     static final AuthClient.Identity ADMIN=identity("ADMINISTRADOR",false);
     static final AuthClient.Identity WAREHOUSE=identity("BODEGUERO",false);
-    static AuthClient.Identity identity(String role,boolean temporary) { return new AuthClient.Identity(UUID.randomUUID(),"TEST-01","Operador de prueba",Set.of(role),false,true,temporary); }
+    static AuthClient.Identity identity(String role,boolean temporary) { return new AuthClient.Identity(UUID.randomUUID(),"TEST-01","Operador de prueba",Set.of(role),false,true,temporary,switch(role){case "ADMINISTRADOR"->Set.of("INVENTORY_READ","CATALOG_CREATE","CATALOG_UPDATE","VARIANTS_MANAGE","PRODUCT_PHOTO_WRITE","PRODUCT_DEACTIVATE","STOCK_RECEIVE","STOCK_ADJUST","LOCATIONS_MANAGE","MATERIAL_MOVE","REMNANTS_READ","REMNANTS_WRITE","ORDERS_READ","ORDERS_CREATE","ORDERS_CANCEL","ORDERS_PREPARE","ORDERS_DISPATCH","ORDERS_PICKUP","RETURNS_RECEIVE","CLIENTS_MANAGE","PURCHASES_CREATE","SUPPLIERS_MANAGE","COST_READ","DASHBOARD_READ","AUDIT_READ","ROUTE_OWN_READ","ROUTE_START","ROUTE_EXECUTE","DELIVERY_CONFIRM","DELIVERY_EVIDENCE","INCIDENT_WRITE","DELIVERY_FAIL","ROUTE_RETURN","ROUTE_FINISH","ROUTE_READ_ALL","ROUTE_CREATE","ROUTE_PLAN","ROUTE_ASSIGN","ROUTE_UPDATE","ROUTE_RESCHEDULE","GPS_READ_ALL");case "VENDEDOR"->Set.of("INVENTORY_READ","REMNANTS_READ","ORDERS_READ","ORDERS_CREATE","ORDERS_CANCEL","ORDERS_PICKUP","CLIENTS_MANAGE","PURCHASES_CREATE","SUPPLIERS_MANAGE","COST_READ");case "BODEGUERO"->Set.of("INVENTORY_READ","CATALOG_CREATE","CATALOG_UPDATE","VARIANTS_MANAGE","PRODUCT_PHOTO_WRITE","STOCK_RECEIVE","LOCATIONS_MANAGE","MATERIAL_MOVE","REMNANTS_READ","REMNANTS_WRITE","ORDERS_READ","ORDERS_PREPARE","ORDERS_DISPATCH","ORDERS_PICKUP","RETURNS_RECEIVE","STOCK_ADJUST_REQUEST");case "CHOFER"->Set.of("ROUTE_OWN_READ","ROUTE_START","ROUTE_EXECUTE","DELIVERY_CONFIRM","DELIVERY_EVIDENCE","INCIDENT_WRITE","DELIVERY_FAIL","ROUTE_RETURN","ROUTE_FINISH");default->Set.of();}); }
     @TestConfiguration static class AuthTest {
         @Bean @Primary AuthClient testAuth() {
             return new AuthClient("http://127.0.0.1:1") {
@@ -145,9 +145,9 @@ class RetazosIntegrationTest {
         UUID id=product("0");
         mvc.perform(get("/api/retazos/products")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/retazos/products").header("Authorization","Bearer seller")).andExpect(status().isOk());
-        mvc.perform(get("/api/retazos/products").header("Authorization","Bearer driver")).andExpect(status().isOk());
+        mvc.perform(get("/api/retazos/products").header("Authorization","Bearer driver")).andExpect(status().isForbidden());
         mvc.perform(get("/api/retazos/products").header("Authorization","Bearer temporary")).andExpect(status().isForbidden());
-        mvc.perform(put("/api/retazos/products/"+id+"/format").header("Authorization","Bearer warehouse").contentType("application/json").content("{\"kind\":\"ALUMINIO\",\"fullLengthM\":6.4}")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/retazos/products/"+id+"/format").header("Authorization","Bearer warehouse").contentType("application/json").content("{\"kind\":\"ALUMINIO\",\"fullLengthM\":6.4}")).andExpect(status().isOk());
         mvc.perform(put("/api/retazos/products/"+id+"/format").header("Authorization","Bearer admin").contentType("application/json").content("{\"kind\":\"ALUMINIO\",\"fullLengthM\":0}")).andExpect(status().isBadRequest());
     }
     @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)

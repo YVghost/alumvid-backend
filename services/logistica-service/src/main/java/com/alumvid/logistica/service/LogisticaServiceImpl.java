@@ -105,6 +105,7 @@ public class LogisticaServiceImpl implements LogisticaService {
                     + "(SELECT 1 FROM logistica.choferes o WHERE o.email=? AND o.id<>?)", email, id, email, id);
         }
         for (Chofer c : choferRepository.findAll()) {
+            if(!Sesion.planificaBodega() && !c.getId().equals(Sesion.actor().id()))continue;
             EstadoChofer estado = !activos.contains(c.getId()) ? EstadoChofer.INACTIVO
                     : ocupado(c.getId(), null) ? EstadoChofer.EN_RUTA : EstadoChofer.DISPONIBLE;
             if (c.getEstadoDisponibilidad() != estado) {
@@ -223,6 +224,7 @@ public class LogisticaServiceImpl implements LogisticaService {
     public List<ChoferResponse> listarChoferes() {
         sincronizarChoferes();
         return choferRepository.findAll().stream()
+                .filter(c -> Sesion.planificaBodega() || c.getId().equals(Sesion.actor().id()))
                 .sorted(Comparator.comparing(Chofer::getNombre, String.CASE_INSENSITIVE_ORDER))
                 .map(this::mapearAChoferResponse)
                 .collect(Collectors.toList());

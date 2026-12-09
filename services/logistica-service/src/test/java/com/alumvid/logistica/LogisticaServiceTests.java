@@ -47,7 +47,7 @@ class LogisticaServiceTests {
     void setUp() {
         service = new LogisticaServiceImpl(choferes, destinos, despachos, rutas, mock(SimpMessagingTemplate.class),
                 mock(GoogleRoutesService.class), mock(JdbcTemplate.class), bridge, pedidos, auth, new ObjectMapper());
-        var admin = new AuthClient.Identity(UUID.randomUUID(), "ADMIN", "Admin", Set.of("ADMINISTRADOR"), false, true, false);
+        var admin = new AuthClient.Identity(UUID.randomUUID(), "ADMIN", "Admin", Set.of("ADMINISTRADOR"), false, true, false,Set.of("ROUTE_CREATE","ROUTE_READ_ALL","ROUTE_UPDATE"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(admin, "Bearer test", List.of()));
         when(choferes.findById(chofer.getId())).thenReturn(Optional.of(chofer));
         when(choferes.findAll()).thenReturn(List.of(chofer));
@@ -176,4 +176,14 @@ class LogisticaServiceTests {
         service.reintentarParada(fallida.getId());
         assertEquals(EstadoDespacho.PENDIENTE, fallida.getEstado());
     }
+    @Test void driverSynchronizationDoesNotDeactivateOtherEmployees() {
+        var other=Chofer.builder().id(UUID.randomUUID()).nombre("Other").email("other@test").estadoDisponibilidad(EstadoChofer.DISPONIBLE).build();
+        var own=new AuthClient.Identity(chofer.getId(),"QA","Driver",Set.of("CHOFER"),false,true,false,Set.of("ROUTE_OWN_READ","ROUTE_EXECUTE"));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(own,"Bearer test",List.of()));
+        choferActivo();when(choferes.findAll()).thenReturn(List.of(chofer,other));
+        var result=service.listarChoferes();
+        assertEquals(EstadoChofer.DISPONIBLE,other.getEstadoDisponibilidad());
+        assertEquals(1,result.size());verify(choferes,never()).save(other);
+    }
+
 }

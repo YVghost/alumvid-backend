@@ -27,4 +27,19 @@ class StompAuthorizationTest {
         var h=StompHeaderAccessor.create(StompCommand.SUBSCRIBE);h.setDestination("/topic/choferes/"+driver.id()+"/sesion-revocada");h.setUser(new UsernamePasswordAuthenticationToken(driver,"Bearer valid",List.of()));
         assertNotNull(interceptor.preSend(MessageBuilder.createMessage(new byte[0],h.getMessageHeaders()),null));
     }
+    @Test void revokingGpsPermissionBlocksExistingSubscriptionDelivery() {
+        var allowed=new AuthClient.Identity(driver.id(),"test","Warehouse",Set.of("BODEGUERO"),false,true,false,Set.of("GPS_READ_ALL"));
+        var revoked=new AuthClient.Identity(driver.id(),"test","Warehouse",Set.of("BODEGUERO"),false,true,false,Set.of());
+        when(auth.identity("Bearer valid")).thenReturn(allowed);
+        var connect=StompHeaderAccessor.create(StompCommand.CONNECT);
+        connect.setSessionId("qa-session");connect.setNativeHeader("Authorization","Bearer valid");connect.setLeaveMutable(true);
+        interceptor.preSend(MessageBuilder.createMessage(new byte[0],connect.getMessageHeaders()),null);
+        var delivery=StompHeaderAccessor.create(StompCommand.MESSAGE);
+        delivery.setSessionId("qa-session");delivery.setDestination("/topic/choferes-activos");
+        var message=MessageBuilder.createMessage(new byte[0],delivery.getMessageHeaders());
+        assertNotNull(interceptor.authorizeDelivery(message));
+        when(auth.identity("Bearer valid")).thenReturn(revoked);
+        assertNull(interceptor.authorizeDelivery(message));
+    }
+
 }

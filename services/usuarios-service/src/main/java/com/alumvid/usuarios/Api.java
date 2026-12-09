@@ -42,17 +42,27 @@ public class Api {
         String email,
         String telefono,
         @NotBlank @Size(max = 120) String fullName,
-        @NotEmpty Set<Users.@NotNull Role> roles,
-        @NotBlank @Size(min = 12, max = 72) String temporaryPassword
-    ) {}
+        @NotEmpty @Size(min=1,max=1) Set<Users.@NotNull Role> roles,
+        @NotBlank @Size(min = 12, max = 72) String temporaryPassword,
+        @Size(max=64) Set<@NotBlank String> additionalPermissions
+    ) {
+        public Create(String identification,String email,String telefono,String fullName,Set<Users.Role> roles,String temporaryPassword) {
+            this(identification,email,telefono,fullName,roles,temporaryPassword,Set.of());
+        }
+    }
 
     public record Update(
         @NotBlank @Size(max = 120) String fullName,
         String email,
         String telefono,
-        @NotEmpty Set<Users.@NotNull Role> roles,
-        @NotNull Boolean active
-    ) {}
+        @NotEmpty @Size(min=1,max=1) Set<Users.@NotNull Role> roles,
+        @NotNull Boolean active,
+        @Size(max=64) Set<@NotBlank String> additionalPermissions
+    ) {
+        public Update(String fullName,String email,String telefono,Set<Users.Role> roles,Boolean active) {
+            this(fullName,email,telefono,roles,active,Set.of());
+        }
+    }
 
     public record Reset(
         @NotBlank @Size(min = 12, max = 72) String temporaryPassword
@@ -87,7 +97,7 @@ public class Api {
 
     @GetMapping("/admin/users")
     public List<Users.View> listUsers(@AuthenticationPrincipal Users.User u) {
-        if (u == null || !u.admin()) throw new ApiError(403, "Se requieren permisos administrativos");
+        if (u == null || !u.master()) throw new ApiError(403, "Solo el administrador principal gestiona usuarios");
         return users.list();
     }
 
@@ -131,8 +141,15 @@ public class Api {
         );
     }
 
+    public record DriverView(UUID id,String fullName,String email,String telefono,boolean active,boolean mustChangePassword) {
+        static DriverView from(Users.View u) {return new DriverView(u.id(),u.fullName(),u.email(),u.telefono(),u.active(),u.mustChangePassword());}
+    }
     @GetMapping("/choferes")
-    public List<Users.View> listDrivers() {
-        return service.listarChoferes();
+    public List<DriverView> listDrivers(@AuthenticationPrincipal Users.User actor) {
+        if(actor==null)throw new ApiError(401,"Debes iniciar sesion");
+        var grants=actor.view().permissions();
+        if(grants.contains("ROUTE_READ_ALL")||grants.contains("GPS_READ_ALL"))return service.listarChoferes().stream().map(DriverView::from).toList();
+        if(grants.contains("ROUTE_OWN_READ"))return service.listarChoferes().stream().filter(u->u.id().equals(actor.id())).map(DriverView::from).toList();
+        throw new ApiError(403,"Sin permiso para consultar choferes");
     }
 }

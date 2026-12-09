@@ -19,6 +19,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         this.authorization=authorization;
         this.origins=java.util.Arrays.stream(origins.split(",")).map(String::trim).toArray(String[]::new);
     }
+    @Override public void configureClientOutboundChannel(org.springframework.messaging.simp.config.ChannelRegistration registration) {
+        registration.interceptors(new org.springframework.messaging.support.ChannelInterceptor() {
+            @Override public org.springframework.messaging.Message<?> preSend(org.springframework.messaging.Message<?> message,org.springframework.messaging.MessageChannel channel) {
+                return authorization.authorizeDelivery(message);
+            }
+        });
+    }
     @Override public void configureClientInboundChannel(org.springframework.messaging.simp.config.ChannelRegistration registration) {registration.interceptors(authorization);}
 
 

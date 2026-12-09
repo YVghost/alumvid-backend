@@ -25,12 +25,11 @@ public final class Sesion {
         return token;
     }
 
-    public static boolean planificaBodega() {return actor().admin()||actor().has("BODEGUERO");}
+    public static boolean planificaBodega() {return actor().can("ROUTE_READ_ALL")||actor().can("GPS_READ_ALL");}
     public static void exigirPlanificacion(UUID choferId) {
-        if(planificaBodega())return;
-        if(!actor().has("CHOFER")||!actor().id().equals(choferId))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Un chofer solo puede crear rutas para sí mismo");
+        if(!actor().can("ROUTE_CREATE"))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Se requiere coordinacion logistica");
     }
-    public static void exigirConsulta(UUID choferId) {if(!planificaBodega())exigirPropietario(choferId);}
+    public static void exigirConsulta(UUID choferId) {if(!actor().can("ROUTE_READ_ALL")&&!actor().can("GPS_READ_ALL"))exigirPropietario(choferId);}
     /** Un chofer solo opera sus propias rutas; administración opera todas. */
     public static void exigirPropietario(UUID choferId) {
         var actor = actor();

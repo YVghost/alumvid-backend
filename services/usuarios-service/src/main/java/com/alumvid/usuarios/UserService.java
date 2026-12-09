@@ -45,7 +45,10 @@ public class UserService {
         boolean master,
         boolean active,
         boolean mustChangePassword,
-        Users.View user
+        Users.View user,
+        Users.Role primaryRole,
+        Set<String> additionalPermissions,
+        Set<String> permissions
     ) {}
 
     private String encodePassword(String password) {
@@ -119,7 +122,10 @@ public class UserService {
             u.master(),
             u.active(),
             u.mustChangePassword(),
-            u.view()
+            u.view(),
+            AuthorizationPolicy.primary(u.roles()),
+            u.additionalPermissions(),
+            AuthorizationPolicy.effective(u.roles(),u.additionalPermissions(),u.master())
         );
     }
 
@@ -155,6 +161,7 @@ public class UserService {
         if (!fresh.active() || !fresh.admin() || fresh.mustChangePassword()) {
             throw new ApiError(403, "No tienes permisos administrativos o tu cambio de clave está pendiente");
         }
+        requireMaster(fresh);
         return fresh;
     }
 
@@ -181,6 +188,8 @@ public class UserService {
             requireMaster(actor);
         }
 
+        AuthorizationPolicy.primary(request.roles());
+        var extra=AuthorizationPolicy.validateForRole(request.roles(),request.additionalPermissions());
         String ident = request.identification().trim();
         var identificacion = IdentificacionEcuador.analizar(ident);
         if (!identificacion.valida()) {
@@ -213,11 +222,12 @@ public class UserService {
             request.roles(),
             false,
             true,
-            true
+            true,
+            extra, false
         );
 
         users.insert(u);
-        users.audit(actor.id(), u.id(), "USER_CREATED", "Roles: " + Users.encode(u.roles()));
+        users.audit(actor.id(), u.id(), "USER_CREATED", "Roles: " + Users.encode(u.roles()) + "; permisos adicionales: " + new TreeSet<>(u.additionalPermissions()));
         return u.view();
     }
 
@@ -226,6 +236,8 @@ public class UserService {
         lock();
         actor = actor(actor);
         var target = users.byId(id);
+        AuthorizationPolicy.primary(request.roles());
+        var extra=request.additionalPermissions()==null?target.additionalPermissions():AuthorizationPolicy.validateForRole(request.roles(),request.additionalPermissions());
 
         if (target.master()) {
             requireMaster(actor);
@@ -254,22 +266,24 @@ public class UserService {
                 : target.telefono();
 
         users.db().update(
-            "UPDATE usuarios.app_user SET full_name = ?, email = ?, telefono = ?, roles = ?, active = ? WHERE id = ?",
+            "UPDATE usuarios.app_user SET full_name = ?, email = ?, telefono = ?, roles = ?, active = ?, additional_permissions = ?, authorization_review_required = FALSE WHERE id = ?",
             request.fullName().trim(),
             email,
             telefono,
             Users.encode(request.roles()),
             request.active(),
+            String.join(",",new TreeSet<>(extra)),
             id
         );
 
-        if (!request.roles().equals(target.roles()) || request.active() != target.active()) {
+        if (request.active() != target.active()) {
             users.revoke(id);
         }
 
         users.audit(actor.id(), id, "USER_UPDATED", "Nombre: " + target.fullName() + " -> " + request.fullName().trim());
-        users.audit(actor.id(), id, "ACCESS_UPDATED", "Roles: " + Users.encode(target.roles()) + " -> " + Users.encode(request.roles()) + "; activo: " + target.active() + " -> " + request.active());
+        users.audit(actor.id(), id, "ACCESS_UPDATED", "Roles: " + Users.encode(target.roles()) + " -> " + Users.encode(request.roles()) + "; permisos: " + target.additionalPermissions() + " -> " + extra + "; activo: " + target.active() + " -> " + request.active());
 
+        if(target.authorizationReviewRequired())users.audit(actor.id(),id,"AUTHORIZATION_REVIEWED","Rol principal y funciones revisados por el administrador principal");
         return users.byId(id).view();
     }
 
@@ -297,7 +311,7 @@ public class UserService {
 
     public List<Users.View> listarChoferes() {
         return users.list().stream()
-            .filter(u -> u.roles().contains(Users.Role.CHOFER) && u.active())
+            .filter(u -> u.permissions().contains("ROUTE_EXECUTE") && u.active())
             .toList();
     }
 

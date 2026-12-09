@@ -70,28 +70,16 @@ class UsersIntegrationTest {
         assertFalse(users.byId(u.id()).mustChangePassword());
     }
 
-    @Test void delegateManagesOperationalUsersButCannotPromoteOrTouchAdmins() throws Exception {
-        var delegate = employee(Set.of(Users.Role.ADMINISTRADOR));
-        String token = permanentToken(delegate);
-        var target = employee(Set.of(Users.Role.VENDEDOR));
-        mvc.perform(put("/api/admin/users/" + target.id()).header("Authorization", "Bearer " + token).contentType("application/json")
-            .content("{\"fullName\":\"Empleado\",\"roles\":[\"VENDEDOR\",\"BODEGUERO\"],\"active\":true}"))
-            .andExpect(status().isOk());
-        // Puede quitar roles y desactivar a quienes no son administradores.
-        mvc.perform(put("/api/admin/users/" + target.id()).header("Authorization", "Bearer " + token).contentType("application/json")
-            .content("{\"fullName\":\"Empleado\",\"roles\":[\"VENDEDOR\"],\"active\":false}"))
-            .andExpect(status().isOk());
-        var otherAdmin = employee(Set.of(Users.Role.ADMINISTRADOR));
-        mvc.perform(put("/api/admin/users/" + otherAdmin.id()).header("Authorization", "Bearer " + token).contentType("application/json")
-            .content("{\"fullName\":\"Otro\",\"roles\":[\"ADMINISTRADOR\"],\"active\":false}"))
+    @Test void onlyMasterCanManageEvenOperationalAccounts() throws Exception {
+        var delegate=employee(Set.of(Users.Role.ADMINISTRADOR));
+        var target=employee(Set.of(Users.Role.VENDEDOR));
+        String token=permanentToken(delegate);
+        mvc.perform(put("/api/admin/users/"+target.id()).header("Authorization","Bearer "+token)
+            .contentType("application/json").content("{\"fullName\":\"Empleado\",\"roles\":[\"VENDEDOR\"],\"active\":true}"))
             .andExpect(status().isForbidden());
-        mvc.perform(put("/api/admin/users/" + target.id()).header("Authorization", "Bearer " + token).contentType("application/json")
-            .content("{\"fullName\":\"Empleado\",\"roles\":[\"VENDEDOR\",\"BODEGUERO\",\"ADMINISTRADOR\"],\"active\":true}"))
-            .andExpect(status().isForbidden());
-        mvc.perform(post("/api/admin/users/" + master.id() + "/password").header("Authorization", "Bearer " + token).contentType("application/json")
-            .content("{\"temporaryPassword\":\"" + TEMP + "\"}")).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/users/"+master.id()).header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/users").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
     }
-
     @Test void deactivationPreservesUserAndAuditAndRevokesSession() throws Exception {
         var u = employee(Set.of(Users.Role.CHOFER));
         String token = permanentToken(u);
@@ -107,11 +95,11 @@ class UsersIntegrationTest {
         assertEquals(409, assertThrows(ApiError.class, () -> service.update(master, master.id(), new Api.Update(master.fullName(), master.email(), master.telefono(), Set.of(Users.Role.CHOFER), true))).status());
     }
 
-    @Test void resetAndRoleChangesInvalidateExistingSessions() throws Exception {
+    @Test void permissionsChangeOnExistingSessionButPasswordResetRevokesIt() throws Exception {
         var u = employee(Set.of(Users.Role.VENDEDOR));
         String token = permanentToken(u);
-        service.update(master, u.id(), new Api.Update(u.fullName(), u.email(), u.telefono(), Set.of(Users.Role.VENDEDOR, Users.Role.BODEGUERO), true));
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        service.update(master, u.id(), new Api.Update(u.fullName(), u.email(), u.telefono(), Set.of(Users.Role.VENDEDOR), true,Set.of("ROUTE_EXECUTE","ROUTE_OWN_READ")));
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("ROUTE_EXECUTE")));
         String newToken = service.login(u.identification(), FINAL).accessToken();
         service.reset(master, u.id(), TEMP);
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + newToken)).andExpect(status().isUnauthorized());
@@ -145,11 +133,39 @@ class UsersIntegrationTest {
         String token = permanentToken(delegate);
         var target = employee(Set.of(Users.Role.VENDEDOR));
         mvc.perform(delete("/api/admin/users/" + target.id()).header("Authorization", "Bearer " + token))
-            .andExpect(status().isNoContent());
-        assertFalse(users.byId(target.id()).active());
+            .andExpect(status().isForbidden());
+        assertTrue(users.byId(target.id()).active());
         var otherAdmin = employee(Set.of(Users.Role.ADMINISTRADOR));
         mvc.perform(delete("/api/admin/users/" + otherAdmin.id()).header("Authorization", "Bearer " + token))
             .andExpect(status().isForbidden());
         assertTrue(users.byId(otherAdmin.id()).active());
     }
+    @Test void allAdditionalGroupsCanBeAuditedAndRevokedWithoutEndingSession() throws Exception {
+        var u=employee(Set.of(Users.Role.VENDEDOR));
+        String token=permanentToken(u);
+        var extra=new TreeSet<String>();AuthorizationPolicy.GROUPS.values().forEach(extra::addAll);
+        var updated=service.update(master,u.id(),new Api.Update(u.fullName(),u.email(),u.telefono(),u.roles(),true,extra));
+        assertEquals(extra,updated.additionalPermissions());assertTrue(updated.permissions().contains("ROUTE_EXECUTE"));
+        service.update(master,u.id(),new Api.Update(u.fullName(),u.email(),u.telefono(),u.roles(),true,Set.of()));
+        mvc.perform(get("/api/auth/me").header("Authorization","Bearer "+token)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("ROUTE_EXECUTE"))));
+        assertTrue(users.db().queryForObject("SELECT count(*) FROM usuarios.audit_event WHERE target_id=? AND action='ACCESS_UPDATED'",Long.class,u.id())>=2);
+    }
+
+    @Test void driverDirectoryIsScopedAndDoesNotExposeAuthorizationOrIdentification() throws Exception {
+        var driver=employee(Set.of(Users.Role.CHOFER));String token=permanentToken(driver);
+        mvc.perform(get("/api/choferes").header("Authorization","Bearer "+token)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(driver.id().toString()))
+          .andExpect(jsonPath("$[0].identification").doesNotExist()).andExpect(jsonPath("$[0].permissions").doesNotExist());
+    }
+
+    @Test void creatingSellerWithDrivingExtraKeepsOneRoleAndAuditsGrants() {
+        String identification=cedulaAleatoria();
+        var user=service.create(master,new Api.Create(identification,identification+"@qa.test","0991234567","QA driving seller",Set.of(Users.Role.VENDEDOR),TEMP,Set.of("ROUTE_EXECUTE","ROUTE_OWN_READ")));
+        assertEquals(Set.of(Users.Role.VENDEDOR),user.roles());
+        assertTrue(user.permissions().contains("ROUTE_EXECUTE"));assertFalse(user.permissions().contains("USERS_MANAGE"));
+        String detail=users.db().queryForObject("SELECT detail FROM usuarios.audit_event WHERE target_id=? AND action='USER_CREATED'",String.class,user.id());
+        assertTrue(detail.contains("ROUTE_EXECUTE"));
+    }
+
 }

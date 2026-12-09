@@ -18,10 +18,16 @@ public class Users {
         Set<Role> roles,
         boolean master,
         boolean active,
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        Set<String> additionalPermissions,
+        boolean authorizationReviewRequired
     ) {
+        public User(UUID id,String identification,String email,String telefono,String fullName,
+                    String passwordHash,Set<Role> roles,boolean master,boolean active,boolean mustChangePassword) {
+            this(id,identification,email,telefono,fullName,passwordHash,roles,master,active,mustChangePassword,Set.of(),false);
+        }
         public View view() {
-            return new View(id, identification, email, telefono, fullName, roles, master, active, mustChangePassword);
+            return new View(id, identification, email, telefono, fullName, roles, master, active, mustChangePassword, AuthorizationPolicy.primary(roles), additionalPermissions, AuthorizationPolicy.effective(roles,additionalPermissions,master),authorizationReviewRequired);
         }
         public boolean admin() {
             return roles.contains(Role.ADMINISTRADOR);
@@ -37,7 +43,11 @@ public class Users {
         Set<Role> roles,
         boolean master,
         boolean active,
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        Role primaryRole,
+        Set<String> additionalPermissions,
+        Set<String> permissions,
+        boolean authorizationReviewRequired
     ) {}
 
     private final JdbcTemplate db;
@@ -60,7 +70,9 @@ public class Users {
         decode(r.getString("roles")),
         r.getBoolean("master"),
         r.getBoolean("active"),
-        r.getBoolean("must_change_password")
+        r.getBoolean("must_change_password"),
+        r.getString("additional_permissions").isBlank()?Set.of():Set.of(r.getString("additional_permissions").split(",")),
+        r.getBoolean("authorization_review_required")
     );
 
     public static Set<Role> decode(String value) {
@@ -98,8 +110,8 @@ public class Users {
 
     public void insert(User u) {
         db.update(
-            "INSERT INTO usuarios.app_user(id, identification, email, telefono, full_name, password_hash, roles, master, active, must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            u.id(), u.identification(), u.email(), u.telefono(), u.fullName(), u.passwordHash(), encode(u.roles()), u.master(), u.active(), u.mustChangePassword()
+            "INSERT INTO usuarios.app_user(id, identification, email, telefono, full_name, password_hash, roles, master, active, must_change_password, additional_permissions) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            u.id(), u.identification(), u.email(), u.telefono(), u.fullName(), u.passwordHash(), encode(u.roles()), u.master(), u.active(), u.mustChangePassword(), String.join(",",new TreeSet<>(u.additionalPermissions()))
         );
     }
 

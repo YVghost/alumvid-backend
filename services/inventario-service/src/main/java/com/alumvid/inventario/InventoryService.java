@@ -12,14 +12,16 @@ class InventoryService {
     private void admin(AuthClient.Identity actor) { if(!actor.has("ADMINISTRADOR")) throw new InventoryError(403,"Solo administradores pueden realizar esta operación"); }
     @Transactional
     public InventoryRepository.Product create(InventoryApi.ProductInput r,AuthClient.Identity actor) {
-        admin(actor);
+        if(!actor.can("CATALOG_CREATE"))throw new InventoryError(403,"Sin permiso para crear productos");
         if(!r.active()) throw new InventoryError(400,"Un producto nuevo debe estar activo");
         UUID id=UUID.randomUUID();products.insert(id,r);
         var product=products.get(id,false);products.audit(id,actor,"PRODUCT_CREATED",product.toString());return product;
     }
     @Transactional
     public InventoryRepository.Product update(UUID id,InventoryApi.ProductInput r,AuthClient.Identity actor) {
-        admin(actor);var before=products.get(id,true);
+        if(!actor.can("CATALOG_UPDATE"))throw new InventoryError(403,"Sin permiso para editar catalogo");
+        var before=products.get(id,true);
+        if(before.active()!=r.active() && !actor.can("PRODUCT_DEACTIVATE"))throw new InventoryError(403,"Solo administracion cambia el estado del producto");
         if(!before.code().equals(r.code().trim().toUpperCase(Locale.ROOT))) throw new InventoryError(409,"El código de un producto no se puede cambiar");
         if(before.piecesManaged() && before.unit()!=r.unit()) throw new InventoryError(409,"La unidad de un producto gestionado por piezas no se puede cambiar");
         if(before.unit()!=r.unit() && products.hasMovements(id)) throw new InventoryError(409,"No puedes cambiar la unidad de un producto con movimientos");

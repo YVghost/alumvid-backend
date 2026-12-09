@@ -64,6 +64,13 @@ class PedidosService {
     private List<PedidosApi.Line> inputs(List<Map<String,Object>> rows) {return rows.stream().map(x->new PedidosApi.Line(uuid(x.get("product_id")),decimal(x.get("quantity")),(BigDecimal)x.get("length_m"),(BigDecimal)x.get("width_cm"),(BigDecimal)x.get("height_cm"),decimal(x.get("waste_extent")),decimal(x.get("unit_price")))).toList();}
     private Map<String,Object> order(UUID id,boolean lock) {return db.queryForList("SELECT * FROM pedidos.sale_order WHERE id=?"+(lock?" FOR UPDATE":""),id).stream().findFirst().orElseThrow(()->new PedidosError(404,"Pedido no encontrado"));}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Map<String,Object> getAuthorized(UUID id,AuthClient.Identity actor) {
+        if(!actor.can("ORDERS_READ")&&!actor.can("ROUTE_READ_ALL")) {
+            Long assigned=db.queryForObject("SELECT count(*) FROM pedidos.commercial_shipment WHERE order_id=? AND driver_id=?",Long.class,id,actor.id());
+            if(!actor.can("ROUTE_OWN_READ")||assigned==null||assigned==0)throw new PedidosError(403,"Solo puedes consultar pedidos de tus rutas asignadas");
+        }
+        return get(id);
+    }
     public Map<String,Object> get(UUID id) {return map("order",order(id,false),"lines",lines(id),"allocations",db.queryForList("SELECT a.*,p.location FROM pedidos.allocation a LEFT JOIN retazos.piece p ON p.id=a.piece_id WHERE a.order_id=? ORDER BY a.created_at,a.id",id),"reservations",db.queryForList("SELECT * FROM inventario.stock_reservation WHERE order_id=? ORDER BY created_at,id",id),"fulfillments",db.queryForList("SELECT f.*,p.length_m,p.width_cm,p.height_cm,p.location AS current_location FROM pedidos.fulfillment_item f LEFT JOIN retazos.piece p ON p.id=f.piece_id WHERE f.order_id=? ORDER BY f.created_at,f.id",id),"shipments",db.queryForList("SELECT id,state,driver_id,route_id,dispatch_id,receiver_name,reason,created_by_name,created_at,delivered_at,returned_at FROM pedidos.commercial_shipment WHERE order_id=? ORDER BY created_at,id",id),"events",events(id));}
     private List<Map<String,Object>> events(UUID id) {var rows=db.queryForList("SELECT id,action,reason,actor_name,detail,created_at FROM pedidos.order_event WHERE order_id=? ORDER BY created_at,id",id);for(var row:rows)row.put("detail",parse(row.get("detail").toString()));return rows;}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -91,7 +98,8 @@ class PedidosService {
     public Map<String,Object> action(UUID id,String action,PedidosApi.Action r,AuthClient.Identity actor) {
         switch(action) {
             case "confirm","retry","cancel"->permission(actor,"ADMINISTRADOR","VENDEDOR");
-            case "start-preparation","prepare","dispatch","deliver","receive-return"->permission(actor,"ADMINISTRADOR","BODEGUERO");
+            case "start-preparation","prepare","dispatch","receive-return"->permission(actor,"ADMINISTRADOR","BODEGUERO");
+            case "deliver"->permission(actor,"ADMINISTRADOR","VENDEDOR","BODEGUERO");
             case "delay","resume"->permission(actor,"ADMINISTRADOR","VENDEDOR","BODEGUERO");
             default->throw new PedidosError(400,"Accion invalida");
         }
@@ -100,7 +108,7 @@ class PedidosService {
     /** Internal shipment boundary; HTTP /dispatch keeps its warehouse-only authorization. */
     @Transactional
     public Map<String,Object> dispatchForShipment(UUID id,PedidosApi.Action request,AuthClient.Identity actor,UUID driverId) {
-        if(!actor.has("ADMINISTRADOR")&&!actor.has("BODEGUERO")&&(!actor.has("CHOFER")||!actor.id().equals(driverId)))throw new PedidosError(403,"Solo puedes crear despachos para tu propia ruta");
+        if(!actor.can("ORDERS_DISPATCH")&&!actor.can("ROUTE_CREATE")&&(!actor.can("ROUTE_EXECUTE")||!actor.id().equals(driverId)))throw new PedidosError(403,"Solo puedes crear despachos para tu propia ruta");
         return executeAction(id,"dispatch",request,actor);
     }
     private Map<String,Object> executeAction(UUID id,String action,PedidosApi.Action r,AuthClient.Identity actor) {

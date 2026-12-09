@@ -42,7 +42,7 @@ public class LogisticaSecurity {
                 try {
                     var actor = auth.identity(token);
                     if (actor.mustChangePassword()) { fail(r, 403, "Debes cambiar la clave temporal"); return; }
-                    var roles = actor.roles().stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
+                    var roles = actor.permissions().stream().map(SimpleGrantedAuthority::new).toList();
                     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor, token, roles));
                 } catch (ResponseStatusException e) {
                     fail(r, e.getStatusCode().value(), e.getReason());
@@ -57,16 +57,21 @@ public class LogisticaSecurity {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(API + "/health", "/ws-logistica/**", "/ws-telemetria/**", "/actuator/health", "/actuator/health/**").permitAll()
-                        // Operación del chofer en ruta (la propiedad se valida en el controlador).
-                        .requestMatchers(HttpMethod.GET, API + "/choferes/*/rutas", API + "/choferes/*/despachos-hoy", API + "/rutas/*").hasAnyRole("ADMINISTRADOR", "BODEGUERO", "CHOFER")
-                        .requestMatchers(HttpMethod.POST, API + "/despachos/*/aceptar-inicio", API + "/despachos/*/cancelar",
-                                API + "/despachos/*/reintentar", API + "/despachos/*/cerrar-entrega",
-                                API + "/rutas/*/optimizar-chofer", API + "/telemetria").hasAnyRole("ADMINISTRADOR", "CHOFER")
-                        // Creation and the minimum read access needed by the route planner.
-                        .requestMatchers(HttpMethod.GET,API+"/rutas",API+"/rutas/*",API+"/choferes").hasAnyRole("ADMINISTRADOR","BODEGUERO","CHOFER")
-                        .requestMatchers(HttpMethod.POST,API+"/rutas").hasAnyRole("ADMINISTRADOR","BODEGUERO","CHOFER")
-                        // Planificación y supervisión.
-                        .requestMatchers(API + "/**").hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.GET, API+"/telemetria/activa").hasAuthority("GPS_READ_ALL")
+                        .requestMatchers(HttpMethod.POST,API+"/telemetria").hasAuthority("ROUTE_EXECUTE")
+                        .requestMatchers(HttpMethod.POST,API+"/notificaciones/sesion-revocada").hasAuthority("USERS_MANAGE")
+                        .requestMatchers(HttpMethod.GET,API+"/choferes",API+"/rutas",API+"/rutas/*",API+"/choferes/*/rutas",API+"/choferes/*/despachos-hoy").hasAnyAuthority("ROUTE_OWN_READ","ROUTE_READ_ALL","GPS_READ_ALL")
+                        .requestMatchers(HttpMethod.GET,API+"/despachos/*/evidencia").hasAnyAuthority("ORDERS_READ","ROUTE_OWN_READ","ROUTE_READ_ALL")
+                        .requestMatchers(HttpMethod.GET,API+"/despachos").hasAuthority("ROUTE_READ_ALL")
+                        .requestMatchers(HttpMethod.POST,API+"/rutas").hasAuthority("ROUTE_CREATE")
+                        .requestMatchers(HttpMethod.PUT,API+"/rutas/*/chofer").hasAuthority("ROUTE_ASSIGN")
+                        .requestMatchers(HttpMethod.POST,API+"/rutas/*/iniciar",API+"/despachos/*/aceptar-inicio").hasAuthority("ROUTE_START")
+                        .requestMatchers(HttpMethod.POST,API+"/rutas/*/completar").hasAuthority("ROUTE_FINISH")
+                        .requestMatchers(HttpMethod.POST,API+"/despachos/*/cerrar-entrega").hasAuthority("DELIVERY_CONFIRM")
+                        .requestMatchers(HttpMethod.POST,API+"/despachos/*/cancelar").hasAuthority("DELIVERY_FAIL")
+                        .requestMatchers(HttpMethod.POST,API+"/despachos/*/reintentar").hasAuthority("ROUTE_EXECUTE")
+                        .requestMatchers(HttpMethod.POST,API+"/rutas/*/optimizar-chofer").hasAuthority("ROUTE_PLAN")
+                        .requestMatchers(API+"/rutas/**").hasAuthority("ROUTE_UPDATE")
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((q, r, x) -> fail(r, 401, "Debes iniciar sesión"))

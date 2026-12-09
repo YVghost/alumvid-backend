@@ -12,7 +12,7 @@ class UbicacionesService {
     private final JdbcTemplate db;private final ObjectMapper json;
     UbicacionesService(JdbcTemplate db,ObjectMapper json) {this.db=db;this.json=json;}
     static Map<String,Object> map(Object... v) {Map<String,Object> m=new LinkedHashMap<>();for(int i=0;i<v.length;i+=2)m.put(v[i].toString(),v[i+1]);return m;}
-    private void permission(AuthClient.Identity a,boolean admin) {if(!a.has("ADMINISTRADOR")&&(admin||!a.has("BODEGUERO")))throw new UbicacionesError(403,"Sin permisos");}
+    private void permission(AuthClient.Identity a,boolean admin) {if(!a.can(admin?"LOCATIONS_MANAGE":"MATERIAL_MOVE"))throw new UbicacionesError(403,"Sin permiso para administrar espacios o trasladar material");}
     private void page(int page,int size) {if(page<0||size<1||size>100)throw new UbicacionesError(400,"Paginacion invalida");}
     private Map<String,Object> space(UUID id,boolean lock) {return db.queryForList("SELECT * FROM ubicaciones.space WHERE id=?"+(lock?" FOR UPDATE":""),id).stream().findFirst().orElseThrow(()->new UbicacionesError(404,"Ubicacion no encontrada"));}
     private long occupied(UUID id) {var s=space(id,false);return db.queryForObject("SELECT (SELECT count(*) FROM ubicaciones.placement WHERE space_id=? AND quantity>0)+(SELECT count(*) FROM retazos.piece WHERE lower(location)=lower(?) AND state IN ('DISPONIBLE','PREPARADO') AND NOT EXISTS(SELECT 1 FROM pedidos.fulfillment_item f WHERE f.piece_id=retazos.piece.id AND f.dispatched_quantity>0))",Long.class,id,s.get("code"));}

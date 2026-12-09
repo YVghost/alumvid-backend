@@ -23,7 +23,7 @@ class RetazosService {
     private void active(Map<String,Object> p) { if(!Boolean.TRUE.equals(p.get("active")))throw new RetazosError(409,"El producto está inactivo"); }
     @Transactional
     public Map<String,Object> configure(UUID id,RetazosApi.FormatInput r,AuthClient.Identity actor) {
-        admin(actor);var product=repository.product(id,true);active(product);
+        if(!actor.can("VARIANTS_MANAGE"))throw new RetazosError(403,"Sin permiso para configurar medidas");var product=repository.product(id,true);active(product);
         if(repository.db().queryForObject("SELECT count(*) FROM inventario.stock_reservation WHERE product_id=? AND state='ACTIVA'",Long.class,id)>0 && repository.optionalFormat(id).isEmpty())throw new RetazosError(409,"Libera las reservas antes de activar el desglose por piezas");
         if(!"UNIDAD".equals(product.get("unit")))throw new RetazosError(409,"El producto debe usar UNIDAD como perfil o plancha completos");
         if(r.kind()==RetazosApi.Kind.ALUMINIO) {

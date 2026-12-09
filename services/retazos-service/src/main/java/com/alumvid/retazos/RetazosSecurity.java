@@ -29,7 +29,7 @@ class RetazosSecurity {
                     if(identity.mustChangePassword() ) {
                         fail(r,403,"Debes cambiar tu contraseña temporal");return;
                     }
-                    var roles=identity.roles().stream().map(role->new SimpleGrantedAuthority("ROLE_"+role)).toList();
+                    var roles=identity.permissions().stream().map(SimpleGrantedAuthority::new).toList();
                     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(identity,null,roles));
                 } catch(RetazosError e) { fail(r,e.status,e.getMessage()); return; }
                 chain.doFilter(q,r);
@@ -37,10 +37,11 @@ class RetazosSecurity {
         };
         return http.csrf(c->c.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/retazos/products/**","/api/retazos/pieces/**").hasAnyRole("ADMINISTRADOR","VENDEDOR","BODEGUERO","CHOFER")
-                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/**").hasAnyRole("ADMINISTRADOR","VENDEDOR","BODEGUERO")
-                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/retazos/products/*/pieces","/api/retazos/products/*/pieces/*/cut","/api/retazos/products/*/pieces/*/discard").hasAnyRole("ADMINISTRADOR","BODEGUERO")
-                .requestMatchers("/api/**").hasRole("ADMINISTRADOR").anyRequest().denyAll())
+                .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/**").hasAuthority("REMNANTS_READ")
+                .requestMatchers(org.springframework.http.HttpMethod.PUT,"/api/retazos/products/*/format").hasAuthority("VARIANTS_MANAGE")
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/retazos/products/*/reconcile").hasAuthority("STOCK_ADJUST")
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/**").hasAuthority("REMNANTS_WRITE")
+                .requestMatchers("/api/**").denyAll().anyRequest().denyAll())
             .exceptionHandling(e->e.authenticationEntryPoint((q,r,x)->fail(r,401,"Debes iniciar sesión"))
                 .accessDeniedHandler((q,r,x)->fail(r,403,"No tienes permisos para esta operación")))
             .addFilterBefore(filter,UsernamePasswordAuthenticationFilter.class).build();

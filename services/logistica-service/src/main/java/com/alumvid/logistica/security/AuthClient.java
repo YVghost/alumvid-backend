@@ -20,7 +20,13 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public class AuthClient {
     public record Identity(UUID id, String identification, String fullName, Set<String> roles,
-                           boolean master, boolean active, boolean mustChangePassword) {
+                           boolean master, boolean active, boolean mustChangePassword, Set<String> permissions) {
+        public Identity { permissions=permissions==null?Set.of():Set.copyOf(permissions); }
+        public Identity(UUID id,String identification,String fullName,Set<String> roles,boolean master,boolean active,boolean mustChangePassword) {
+            this(id,identification,fullName,roles,master,active,mustChangePassword,Set.of());
+        }
+        public boolean can(String permission) {return permissions.contains(permission);}
+
         public boolean has(String role) { return roles != null && roles.contains(role); }
         public boolean admin() { return has("ADMINISTRADOR"); }
     }

@@ -23,8 +23,8 @@ class CommercialShipments {
     CommercialShipments(JdbcTemplate db,PedidosService orders,OrderFulfillment fulfillment,ObjectMapper json){this.db=db;this.orders=orders;this.fulfillment=fulfillment;this.json=json;}
     private void permission(AuthClient.Identity actor){if(!actor.has("ADMINISTRADOR")&&!actor.has("BODEGUERO"))throw new PedidosError(403,"Solo administración y bodega despachan o reciben material");}
     private void planningPermission(AuthClient.Identity actor,UUID driverId) {
-        if(actor.has("ADMINISTRADOR")||actor.has("BODEGUERO"))return;
-        if(!actor.has("CHOFER")||!actor.id().equals(driverId))throw new PedidosError(403,"Un chofer solo puede crear despachos para sí mismo");
+        if(actor.can("ORDERS_DISPATCH")||actor.can("ROUTE_CREATE"))return;
+        if(!actor.can("ROUTE_EXECUTE")||!actor.id().equals(driverId))throw new PedidosError(403,"Un chofer solo puede crear despachos para sí mismo");
     }
     List<Map<String,Object>> drivers(){return db.queryForList("SELECT id,full_name FROM usuarios.app_user WHERE active AND NOT must_change_password AND 'CHOFER'=ANY(string_to_array(roles,',')) ORDER BY full_name");}
     List<Map<String,Object>> list(UUID order){return db.queryForList("SELECT * FROM pedidos.commercial_shipment WHERE order_id=? ORDER BY created_at,id",order);}

@@ -10,7 +10,13 @@ import org.springframework.web.client.*;
 
 @Component
 class AuthClient {
-    record Identity(UUID id,String identification,String fullName,Set<String> roles,boolean master,boolean active,boolean mustChangePassword) {
+    record Identity(UUID id,String identification,String fullName,Set<String> roles,boolean master,boolean active,boolean mustChangePassword,Set<String> permissions) {
+        Identity { permissions=permissions==null?Set.of():Set.copyOf(permissions); }
+        Identity(UUID id,String identification,String fullName,Set<String> roles,boolean master,boolean active,boolean mustChangePassword) {
+            this(id,identification,fullName,roles,master,active,mustChangePassword,Set.of());
+        }
+        boolean can(String permission) {return permissions.contains(permission);}
+
         boolean has(String role) { return roles.contains(role); }
     }
     private final RestClient client;
