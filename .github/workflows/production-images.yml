@@ -1,7 +1,7 @@
 name: Build and publish production images
 on:
   push:
-    branches: ['feat/production-deployment']
+    branches: ['feat/production-deployment', 'feat/alumvid-v2-improvements']
   workflow_dispatch:
     inputs:
       publish:
@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   images:
-    if: github.repository == 'YVghost/alumvid-backend' && github.ref == 'refs/heads/feat/production-deployment'
+    if: github.repository == 'YVghost/alumvid-backend' && (github.ref == 'refs/heads/feat/production-deployment' || github.ref == 'refs/heads/feat/alumvid-v2-improvements')
     runs-on: ubuntu-latest
     permissions:
       contents: read
