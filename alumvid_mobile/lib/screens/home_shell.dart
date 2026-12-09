@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:alumvid_admin_web/services/api_service.dart' as shared;
 import 'package:alumvid_admin_web/shared/gateway_client.dart';
 import 'package:flutter/material.dart';
 
@@ -32,7 +34,31 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  Sesion get _vista => widget.sesion;
+  late Sesion _vista = widget.sesion;
+  Timer? _permissionTimer;
+  int _authorizationRevision = 0;
+  String _signature(Sesion s) {
+    final grants = (s.usuario.permissions?.toList() ?? <String>[])..sort();
+    return '${s.roles}:$grants:${s.usuario.master}';
+  }
+
+  void _identityChanged() {
+    final user = shared.ApiService.currentIdentity.value;
+    if (!mounted || user == null || user.id != _vista.usuario.id) return;
+    final next = _vista.actualizar(user);
+    if (_signature(next) == _signature(_vista)) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _vista = next;
+      Sesion.actual = next;
+      _indice = 0;
+      _visitadas
+        ..clear()
+        ..add(0);
+      _authorizationRevision++;
+    });
+  }
+
   List<Modulo> get _modulos => _vista.modulos;
   List<Modulo> get _principales => [
     for (final modulo in [Modulo.inicio, Modulo.pedidos, Modulo.inventario])
@@ -49,6 +75,11 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     GatewayClient.sessionExpired.addListener(_sesionExpirada);
+    shared.ApiService.currentIdentity.addListener(_identityChanged);
+    _permissionTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => shared.ApiService.getCurrentUser(),
+    );
   }
 
   bool _saliendo = false;
@@ -69,6 +100,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     GatewayClient.sessionExpired.removeListener(_sesionExpirada);
+    shared.ApiService.currentIdentity.removeListener(_identityChanged);
+    _permissionTimer?.cancel();
     super.dispose();
   }
 
@@ -132,7 +165,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _perfil() {
-    final s = widget.sesion;
+    final s = _vista;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -197,6 +230,7 @@ class _HomeShellState extends State<HomeShell> {
               _cabeceraTrabajo(),
               Expanded(
                 child: IndexedStack(
+                  key: ValueKey(_authorizationRevision),
                   index: _indice,
                   children: [
                     for (var i = 0; i < _totalPestanas; i++)

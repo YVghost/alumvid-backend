@@ -1,3 +1,4 @@
+import '../shared/gateway_client.dart';
 import '../shared/tema.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -38,6 +39,37 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  late AppUser _currentUser = widget.user;
+  Timer? _permissionTimer;
+  bool _sessionRedirecting = false;
+  void _sessionExpired() {
+    if (!mounted || _sessionRedirecting) return;
+    _sessionRedirecting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
+        );
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _authorizationChanged() {
+    final next = ApiService.currentIdentity.value;
+    if (!mounted || next == null || next.id != _currentUser.id) return;
+    if ('${next.roles}:${next.permissions}:${next.master}' ==
+        '${_currentUser.roles}:${_currentUser.permissions}:${_currentUser.master}') {
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _currentUser = next;
+      _selectedTabIndex = 6;
+    });
+  }
+
   final WebSocketService _wsService = WebSocketService();
   final GlobalKey<LiveMapWidgetState> _mapWidgetKey =
       GlobalKey<LiveMapWidgetState>();
@@ -147,10 +179,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.initState();
     _inicializarDatos();
     _iniciarSuscripcionWebSocket();
+    ApiService.currentIdentity.addListener(_authorizationChanged);
+    GatewayClient.sessionExpired.addListener(_sessionExpired);
+    _permissionTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => ApiService.getCurrentUser(),
+    );
   }
 
   @override
   void dispose() {
+    _permissionTimer?.cancel();
+    ApiService.currentIdentity.removeListener(_authorizationChanged);
+    GatewayClient.sessionExpired.removeListener(_sessionExpired);
     _telemetriaPollingTimer?.cancel();
     _wsService.dispose();
     super.dispose();
@@ -394,7 +435,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return delDia.where((r) => r.estado == _filtroEstado).toList();
   }
 
-  Permisos get _permisos => Permisos(widget.user);
+  Permisos get _permisos => Permisos(_currentUser);
 
   /// Las paradas nacen de pedidos: se gestionan en el detalle de la ruta.
   Future<void> _abrirAgregarParadaDialog(Ruta ruta) async {
@@ -675,6 +716,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_currentUser.isAdmin) {
+      return const Scaffold(
+        body: Center(
+          child: Text(
+            'El acceso administrativo fue revocado. Utiliza la aplicacion correspondiente a tus funciones.',
+          ),
+        ),
+      );
+    }
+
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
     final movil = MediaQuery.sizeOf(context).width < _anchoMovil;
@@ -727,7 +778,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       (2, 'Rutas y entregas', Icons.alt_route_outlined, AppColors.sky),
       (0, 'Monitoreo', Icons.radar_outlined, AppColors.mint),
       (1, 'Despachos', Icons.view_kanban_outlined, AppColors.peach),
-      (7, 'Usuarios', Icons.people_alt_outlined, AppColors.rose),
+      if (_permisos.gestionaUsuarios)
+        (7, 'Usuarios', Icons.people_alt_outlined, AppColors.rose),
     ];
     final compact = !enMenu && MediaQuery.sizeOf(context).width < 1080;
     return Container(
@@ -922,11 +974,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.user.fullName,
+                _currentUser.fullName,
                 style: Theme.of(ctx).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
-              Text(widget.user.email),
+              Text(_currentUser.email),
               const SizedBox(height: 24),
               const Text('Apariencia'),
               const SizedBox(height: 8),
@@ -1011,7 +1063,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               if (value == 'auditoria') _abrirAuditoriaHistorico();
             },
             itemBuilder: (_) => [
-              PopupMenuItem(enabled: false, child: Text(widget.user.email)),
+              PopupMenuItem(enabled: false, child: Text(_currentUser.email)),
               const PopupMenuItem(
                 value: 'configuracion',
                 child: Text('Perfil y configuracion'),
@@ -1035,9 +1087,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   radius: 19,
                   backgroundColor: AppColors.primary.withValues(alpha: .12),
                   child: Text(
-                    widget.user.fullName.isEmpty
+                    _currentUser.fullName.isEmpty
                         ? 'A'
-                        : widget.user.fullName[0].toUpperCase(),
+                        : _currentUser.fullName[0].toUpperCase(),
                     style: TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -1051,7 +1103,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.user.fullName,
+                        _currentUser.fullName,
                         style: TextStyle(
                           color: AppColors.text,
                           fontSize: 12,

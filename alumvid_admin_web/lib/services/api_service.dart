@@ -20,6 +20,7 @@ import '../models/retazo_pieza.dart';
 import '../models/espacio_ubicacion.dart';
 
 class ApiService {
+  static final currentIdentity = ValueNotifier<AppUser?>(null);
   static final _clients = Expando<http.Client>();
   static http.Client get client => _clients[Zone.current] ??= GatewayClient(
     origin: getBaseHost,
@@ -121,10 +122,12 @@ class ApiService {
             .timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
-          return AppUser.fromJson(data);
+          final user = AppUser.fromJson(data);
+          currentIdentity.value = user;
+          return user;
         } else {
           // Token expirado o revocado en el backend: limpiar sesión automáticamente
-          await logout();
+          if (res.statusCode == 401) await clearLocalSession();
           return null;
         }
       } catch (_) {
@@ -737,6 +740,7 @@ class ApiService {
     required String email,
     String? telefono,
     required List<String> roles,
+    List<String>? additionalPermissions,
     required String temporaryPassword,
   }) async {
     final host = await getBaseHost();
@@ -749,6 +753,7 @@ class ApiService {
       'email': email,
       'telefono': telefono ?? '',
       'roles': roles,
+      'additionalPermissions': ?additionalPermissions,
       'temporaryPassword': temporaryPassword,
     };
 
@@ -767,6 +772,7 @@ class ApiService {
     required String fullName,
     String? telefono,
     required List<String> roles,
+    List<String>? additionalPermissions,
     required bool active,
   }) async {
     final host = await getBaseHost();
@@ -777,6 +783,7 @@ class ApiService {
       'fullName': fullName,
       'telefono': telefono ?? '',
       'roles': roles,
+      'additionalPermissions': ?additionalPermissions,
       'active': active,
     };
 

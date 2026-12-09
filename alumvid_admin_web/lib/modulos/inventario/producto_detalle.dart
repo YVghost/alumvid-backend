@@ -124,7 +124,10 @@ class _ProductoDetalleState extends State<ProductoDetalle> {
   Future<void> _editar() async {
     final ok = await abrirPanel<bool>(
       context,
-      (_) => ProductoForm(producto: _p),
+      (_) => ProductoForm(
+        producto: _p,
+        puedeCambiarEstado: widget.permisos.usuario.can('PRODUCT_DEACTIVATE'),
+      ),
     );
     if (ok == true) _cargar();
   }

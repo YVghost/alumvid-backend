@@ -91,9 +91,21 @@ class Sesion {
   bool get puedeMoverStock => esAdmin || tiene('BODEGUERO');
 
   /// Alta y edición del catálogo: solo ADMINISTRADOR.
-  bool get puedeEditarCatalogo => esAdmin;
+  bool get puedeEditarCatalogo => permisos.editaCatalogo;
 
-  bool puede(Modulo m) => m.roles.any(roles.contains);
+  bool puede(Modulo m) => switch (m) {
+    Modulo.inicio => true,
+    Modulo.inventario => usuario.can('INVENTORY_READ'),
+    Modulo.pedidos => usuario.can('ORDERS_READ'),
+    Modulo.misRutas => usuario.can('ROUTE_OWN_READ'),
+    Modulo.monitoreo => usuario.can('GPS_READ_ALL'),
+    Modulo.rutas => usuario.can('ROUTE_CREATE'),
+    Modulo.retazos => usuario.can('REMNANTS_READ'),
+    Modulo.bodega => usuario.can('LOCATIONS_MANAGE'),
+    Modulo.usuarios => usuario.can('USERS_MANAGE'),
+  };
+
+  Sesion actualizar(AppUser user) => Sesion._(user, datos);
 
   List<Modulo> get modulos => const [
     Modulo.inicio,

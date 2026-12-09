@@ -7,7 +7,12 @@ import 'inventario_modulo.dart';
 
 /// Alta o edición de producto del catálogo (solo administración).
 class ProductoForm extends StatefulWidget {
-  const ProductoForm({super.key, this.producto});
+  const ProductoForm({
+    super.key,
+    this.producto,
+    this.puedeCambiarEstado = false,
+  });
+  final bool puedeCambiarEstado;
   final Producto? producto;
 
   @override
@@ -182,7 +187,9 @@ class _ProductoFormState extends State<ProductoForm> {
                   title: const Text('Activo en el catálogo'),
                   subtitle: const Text('Los productos inactivos no se venden'),
                   value: _activo,
-                  onChanged: (v) => setState(() => _activo = v),
+                  onChanged: widget.puedeCambiarEstado
+                      ? (v) => setState(() => _activo = v)
+                      : null,
                 ),
               ),
             ],

@@ -359,11 +359,12 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
               ],
             ),
             const SizedBox(height: 10),
-            DatoFila(
-              'Total',
-              fmtDinero(aNum(o['total'])),
-              icono: Icons.payments_outlined,
-            ),
+            if (o.containsKey('total'))
+              DatoFila(
+                'Total',
+                fmtDinero(aNum(o['total'])),
+                icono: Icons.payments_outlined,
+              ),
             DatoFila(
               'Modalidad',
               entrega ? 'Entrega a domicilio' : 'Retiro en local',
@@ -508,15 +509,18 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    Text(
-                      fmtDinero(aNum(l['unit_price']) * aNum(l['quantity'])),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    if (l.containsKey('unit_price'))
+                      Text(
+                        fmtDinero(aNum(l['unit_price']) * aNum(l['quantity'])),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                   ],
                 ),
                 Text(
                   [
-                    '${fmtNum(aNum(l['quantity']))} × ${fmtDinero(aNum(l['unit_price']))}',
+                    l.containsKey('unit_price')
+                        ? '${fmtNum(aNum(l['quantity']))} × ${fmtDinero(aNum(l['unit_price']))}'
+                        : '${fmtNum(aNum(l['quantity']))} unidades',
                     if (medidas(
                       l['length_m'],
                       l['width_cm'],

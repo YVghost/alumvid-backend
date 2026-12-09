@@ -1,3 +1,4 @@
+import '../../shared/authorization_catalog.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,11 @@ class UsuariosModulo extends StatelessWidget {
   Widget build(BuildContext context) {
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
+    if (!permisos.gestionaUsuarios) {
+      return const Center(
+        child: Text('Solo el administrador principal gestiona colaboradores.'),
+      );
+    }
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -381,6 +387,8 @@ class _ColaboradoresState extends State<_Colaboradores>
                             texto: 'Teléfono inválido',
                             color: AppColors.danger,
                           ),
+                        if (u.authorizationReviewRequired)
+                          const Text('Autorizacion pendiente de revision'),
                         for (final r in u.roles)
                           EstadoChip(
                             r,
@@ -594,6 +602,7 @@ class _UsuarioFormState extends State<_UsuarioForm> {
   late final _tel = TextEditingController(text: widget.usuario?.telefono ?? '');
   final _clave = TextEditingController(text: claveTemporal());
   late final Set<String> _roles = {...?widget.usuario?.roles};
+  late final Set<String> _extra = {...?widget.usuario?.additionalPermissions};
   late bool _activo = widget.usuario?.active ?? true;
   bool _guardando = false;
 
@@ -624,6 +633,7 @@ class _UsuarioFormState extends State<_UsuarioForm> {
           fullName: _nombre.text.trim(),
           telefono: normalizarTelefono(_tel.text) ?? _tel.text.trim(),
           roles: _roles.toList(),
+          additionalPermissions: _extra.toList(),
           active: _activo,
         );
         if (!_activo && widget.usuario!.active) {
@@ -636,6 +646,7 @@ class _UsuarioFormState extends State<_UsuarioForm> {
           email: _email.text.trim(),
           telefono: normalizarTelefono(_tel.text) ?? _tel.text.trim(),
           roles: _roles.toList(),
+          additionalPermissions: _extra.toList(),
           temporaryPassword: _clave.text.trim(),
         );
         await Clipboard.setData(ClipboardData(text: _clave.text.trim()));
@@ -707,7 +718,9 @@ class _UsuarioFormState extends State<_UsuarioForm> {
                 if (_editando) return null;
                 final error = validarIdentificacion(v, soloCedula: true);
                 if (error != null) return error;
-                if (widget.existentes.any((u) => u.identification == v!.trim())) {
+                if (widget.existentes.any(
+                  (u) => u.identification == v!.trim(),
+                )) {
                   return 'Ya está registrada';
                 }
                 return null;
@@ -753,7 +766,7 @@ class _UsuarioFormState extends State<_UsuarioForm> {
               ),
               validator: validarTelefono,
             ),
-            const SeccionTitulo('Roles'),
+            const SeccionTitulo('Rol principal'),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -762,13 +775,16 @@ class _UsuarioFormState extends State<_UsuarioForm> {
                   FilterChip(
                     label: Text(humanizar(r)),
                     selected: _roles.contains(r),
-                    onSelected:
-                        (r == 'ADMINISTRADOR' &&
-                            (!puedeAdmin || maestro || _propio))
+                    onSelected: (!puedeAdmin || maestro || _propio)
                         ? null
                         : (sel) => setState(() {
                             if (sel) {
-                              _roles.add(r);
+                              _roles
+                                ..clear()
+                                ..add(r);
+                              if (r == 'CHOFER') {
+                                _extra.removeAll(permissionGroups['CATALOGO']!);
+                              }
                             } else if (_roles.length > 1) {
                               _roles.remove(r);
                             }
@@ -776,6 +792,32 @@ class _UsuarioFormState extends State<_UsuarioForm> {
                   ),
               ],
             ),
+            const SeccionTitulo('Funciones adicionales'),
+            for (final group in permissionGroups.entries.where(
+              (e) => e.key != 'CATALOGO' || !_roles.contains('CHOFER'),
+            ))
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(permissionGroupLabels[group.key]!),
+                subtitle: const Text(
+                  'No concede permisos administrativos ni acceso a costos.',
+                ),
+                tristate: true,
+                value: _extra.containsAll(group.value)
+                    ? true
+                    : _extra.any(group.value.contains)
+                    ? null
+                    : false,
+                onChanged: !widget.permisos.esMaestro
+                    ? null
+                    : (_) => setState(() {
+                        if (_extra.containsAll(group.value)) {
+                          _extra.removeAll(group.value);
+                        } else {
+                          _extra.addAll(group.value);
+                        }
+                      }),
+              ),
             Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
