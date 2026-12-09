@@ -24,14 +24,14 @@ class CommercialShipments {
     private void permission(AuthClient.Identity actor){if(!actor.has("ADMINISTRADOR")&&!actor.has("BODEGUERO"))throw new PedidosError(403,"Solo administración y bodega despachan o reciben material");}
     private void planningPermission(AuthClient.Identity actor,UUID driverId) {
         if(actor.can("ORDERS_DISPATCH")||actor.can("ROUTE_CREATE"))return;
-        if(!actor.can("ROUTE_EXECUTE")||!actor.id().equals(driverId))throw new PedidosError(403,"Un chofer solo puede crear despachos para sí mismo");
+        throw new PedidosError(403,"Se requiere bodega o coordinacion para planificar despachos");
     }
-    List<Map<String,Object>> drivers(){return db.queryForList("SELECT id,full_name FROM usuarios.app_user WHERE active AND NOT must_change_password AND 'CHOFER'=ANY(string_to_array(roles,',')) ORDER BY full_name");}
+    List<Map<String,Object>> drivers(){return db.queryForList("SELECT id,full_name FROM usuarios.app_user WHERE active AND NOT must_change_password AND (roles IN ('CHOFER','ADMINISTRADOR') OR 'ROUTE_EXECUTE'=ANY(string_to_array(additional_permissions,','))) ORDER BY full_name");}
     List<Map<String,Object>> list(UUID order){return db.queryForList("SELECT * FROM pedidos.commercial_shipment WHERE order_id=? ORDER BY created_at,id",order);}
     private Map<String,Object> get(UUID id){return db.queryForMap("SELECT * FROM pedidos.commercial_shipment WHERE id=?",id);}
     private Map<String,Object> driver(UUID id){
-        var drivers=db.queryForList("SELECT id,full_name,email,telefono FROM usuarios.app_user WHERE id=? AND active AND NOT must_change_password AND 'CHOFER'=ANY(string_to_array(roles,','))",id);
-        if(drivers.isEmpty())throw new PedidosError(409,"El chofer debe estar activo, tener el rol CHOFER y haber cambiado su clave temporal");
+        var drivers=db.queryForList("SELECT id,full_name,email,telefono FROM usuarios.app_user WHERE id=? AND active AND NOT must_change_password AND (roles IN ('CHOFER','ADMINISTRADOR') OR 'ROUTE_EXECUTE'=ANY(string_to_array(additional_permissions,',')))",id);
+        if(drivers.isEmpty())throw new PedidosError(409,"El chofer debe estar activo, tener permiso de conduccion y haber cambiado su clave temporal");
         return drivers.getFirst();
     }
     /** Despacho con todo lo necesario para que logística arme la parada. */

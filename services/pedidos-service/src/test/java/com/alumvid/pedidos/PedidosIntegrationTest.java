@@ -31,7 +31,7 @@ class PedidosIntegrationTest {
         @Bean @Primary AuthClient fakeAuth(){return new AuthClient("http://127.0.0.1:1") {@Override Identity identity(String token){return switch(token){case "Bearer admin"->ADMIN;case "Bearer seller"->SELLER;case "Bearer warehouse"->WAREHOUSE;case "Bearer driver"->PedidosIntegrationTest.identity("CHOFER",false);case "Bearer temporary"->PedidosIntegrationTest.identity("ADMINISTRADOR",true);default->throw new PedidosError(401,"Token invalido");};}};}
     }
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
-        PG.start();for(String module:List.of("inventario","retazos"))Flyway.configure().dataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword()).schemas(module).defaultSchema(module).locations("filesystem:"+Path.of("../"+module+"-service/src/main/resources/db/migration").toAbsolutePath().normalize().toString().replace('\\','/')).load().migrate();
+        PG.start();for(String module:List.of("inventario","retazos","usuarios"))Flyway.configure().dataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword()).schemas(module).defaultSchema(module).locations("filesystem:"+Path.of("../"+module+"-service/src/main/resources/db/migration").toAbsolutePath().normalize().toString().replace('\\','/')).load().migrate();
         r.add("spring.datasource.url",PG::getJdbcUrl);r.add("spring.datasource.username",PG::getUsername);r.add("spring.datasource.password",PG::getPassword);
     }
     @Autowired CommercialShipments shipping;@Autowired PedidosService service;@Autowired JdbcTemplate db;@Autowired MockMvc mvc;
@@ -258,6 +258,21 @@ class PedidosIntegrationTest {
         assertNotNull(service.getAuthorized(order,driver).get("order"));
         var other=new AuthClient.Identity(UUID.randomUUID(),"QA","Other",Set.of("CHOFER"),false,true,false,Set.of("ROUTE_OWN_READ"));
         assertEquals(403,assertThrows(PedidosError.class,()->service.getAuthorized(order,other)).status);
+    }
+
+    @Test void delegatedDrivingIsEligibleForAssignmentWithoutChangingPrimaryRole() {
+        UUID delegated=UUID.randomUUID(),plain=UUID.randomUUID();
+        db.update("INSERT INTO usuarios.app_user(id,identification,full_name,password_hash,roles,additional_permissions,active,must_change_password) VALUES (?,?,?,?,?,?,TRUE,FALSE)",delegated,"QA-"+delegated.toString().substring(0,8),"Driving seller","test-unused","VENDEDOR","ROUTE_EXECUTE,ROUTE_OWN_READ");
+        db.update("INSERT INTO usuarios.app_user(id,identification,full_name,password_hash,roles,active,must_change_password) VALUES (?,?,?,?,?,TRUE,FALSE)",plain,"QA-"+plain.toString().substring(0,8),"Plain seller","test-unused","VENDEDOR");
+        var eligible=shipping.drivers().stream().map(row->(UUID)row.get("id")).toList();
+        assertTrue(eligible.contains(delegated));assertFalse(eligible.contains(plain));
+    }
+    @Test void drivingAloneDoesNotPlanOrReleaseShipments() throws Exception {
+        mvc.perform(post("/api/pedidos/orders/"+UUID.randomUUID()+"/shipments").header("Authorization","Bearer driver").contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/pedidos/shipments/"+UUID.randomUUID()+"/release").header("Authorization","Bearer driver").contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        var driver=identity("CHOFER",false);
+        assertEquals(403,assertThrows(PedidosError.class,()->shipping.create(UUID.randomUUID(),new CommercialShipments.Create(UUID.randomUUID(),driver.id(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),List.of(),"QA",null),driver)).status);
+        assertEquals(403,assertThrows(PedidosError.class,()->service.dispatchForShipment(UUID.randomUUID(),new PedidosApi.Action(UUID.randomUUID(),"QA"),driver,driver.id())).status);
     }
 
 }

@@ -108,7 +108,7 @@ class PedidosService {
     /** Internal shipment boundary; HTTP /dispatch keeps its warehouse-only authorization. */
     @Transactional
     public Map<String,Object> dispatchForShipment(UUID id,PedidosApi.Action request,AuthClient.Identity actor,UUID driverId) {
-        if(!actor.can("ORDERS_DISPATCH")&&!actor.can("ROUTE_CREATE")&&(!actor.can("ROUTE_EXECUTE")||!actor.id().equals(driverId)))throw new PedidosError(403,"Solo puedes crear despachos para tu propia ruta");
+        if(!actor.can("ORDERS_DISPATCH")&&!actor.can("ROUTE_CREATE"))throw new PedidosError(403,"Se requiere bodega o coordinacion para despachar material");
         return executeAction(id,"dispatch",request,actor);
     }
     private Map<String,Object> executeAction(UUID id,String action,PedidosApi.Action r,AuthClient.Identity actor) {

@@ -44,7 +44,7 @@ class PedidosSecurity {
                 .requestMatchers("/api/pedidos/orders/*/dispatch").hasAuthority("ORDERS_DISPATCH")
                 .requestMatchers("/api/pedidos/orders/*/deliver").hasAuthority("ORDERS_PICKUP")
                 .requestMatchers("/api/pedidos/orders/*/receive-return","/api/pedidos/shipments/*/receive-return").hasAuthority("RETURNS_RECEIVE")
-                .requestMatchers("/api/pedidos/orders/*/shipments","/api/pedidos/shipments/*/release").hasAnyAuthority("ORDERS_DISPATCH","ROUTE_CREATE","ROUTE_EXECUTE")
+                .requestMatchers("/api/pedidos/orders/*/shipments","/api/pedidos/shipments/*/release").hasAnyAuthority("ORDERS_DISPATCH","ROUTE_CREATE")
                 .requestMatchers(org.springframework.http.HttpMethod.PUT,"/api/pedidos/shipments/driver").hasAuthority("ROUTE_ASSIGN")
                 .requestMatchers("/api/pedidos/orders/*/delay","/api/pedidos/orders/*/resume").hasAnyAuthority("ORDERS_CREATE","ORDERS_PREPARE")
                 .anyRequest().denyAll())
