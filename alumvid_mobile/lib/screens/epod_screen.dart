@@ -1,3 +1,4 @@
+import '../services/gps_observation.dart';
 import 'package:alumvid_admin_web/shared/tema.dart';
 
 import 'dart:convert';
@@ -156,20 +157,12 @@ class _EpodScreenState extends State<EpodScreen> {
       if (firmaBytes == null) throw Exception('Error procesando firma táctil');
       final firmaBase64 = 'data:image/png;base64,${base64Encode(firmaBytes)}';
 
-      // 2. Obtener posición satelital actual del GPS
-      double lat;
-      double lon;
-      try {
-        final pos = await LocationService.determinarPosicionActual();
-        lat = pos.latitude;
-        lon = pos.longitude;
-      } catch (_) {
-        final Map<String, dynamic> ped = (widget.despacho['pedido'] is Map)
-            ? widget.despacho['pedido'] as Map<String, dynamic>
-            : <String, dynamic>{};
-        lat = (ped['latitudDestino'] as num?)?.toDouble() ?? -0.180653;
-        lon = (ped['longitudDestino'] as num?)?.toDouble() ?? -78.467838;
-      }
+      // Delivery evidence requires an actual recent sensor reading.
+      final pos = await LocationService.determinarPosicionActual();
+      final gpsError = GpsObservation.error(pos, DateTime.now());
+      if (gpsError != null) throw Exception(gpsError);
+      final lat = pos.latitude;
+      final lon = pos.longitude;
 
       // 3. Enviar petición al backend
       final res = await ApiService.cerrarEntrega(

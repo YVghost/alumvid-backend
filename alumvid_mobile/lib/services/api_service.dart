@@ -318,31 +318,26 @@ class ApiService {
     required double velocidad,
     required double rumbo,
     required String choferNombre,
+    required DateTime capturedAt,
   }) async {
-    try {
-      final token = await getToken();
-      final url = Uri.parse('$baseUrl/logistica/telemetria');
-      await client
-          .post(
-            url,
-            headers: {
-              'Content-Type': 'application/json',
-              if (token != null) 'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({
-              'choferId': choferId,
-              'despachoId': despachoId,
-              'latitud': lat,
-              'longitud': lon,
-              'velocidadKmh': velocidad,
-              'rumbo': rumbo,
-              'choferNombre': choferNombre,
-              'timestamp': DateTime.now().millisecondsSinceEpoch,
-            }),
-          )
-          .timeout(const Duration(seconds: 4));
-    } catch (e) {
-      debugPrint('Error enviando telemetria GPS: $e');
+    final response = await client
+        .post(
+          Uri.parse('$baseUrl/logistica/telemetria'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'choferId': choferId,
+            'despachoId': despachoId,
+            'latitud': lat,
+            'longitud': lon,
+            'velocidadKmh': velocidad,
+            'rumbo': rumbo,
+            'choferNombre': choferNombre,
+            'timestamp': capturedAt.toUtc().millisecondsSinceEpoch,
+          }),
+        )
+        .timeout(const Duration(seconds: 4));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(httpMessage(response.statusCode));
     }
   }
 
@@ -378,46 +373,9 @@ class ApiService {
     } catch (e) {
       debugPrint('Fallo al consultar OSRM vial: $e');
     }
-    // Respaldo de contingencia vial por las calles reales de Quito
-    // para garantizar que nunca se dibuje una línea recta aérea sobre edificaciones
-    const List<List<double>> respaldoVialQuito = [
-      [-78.439604, -0.089274],
-      [-78.440026, -0.089204],
-      [-78.440355, -0.089664],
-      [-78.440556, -0.089954],
-      [-78.440785, -0.090286],
-      [-78.441337, -0.091082],
-      [-78.441781, -0.091714],
-      [-78.441946, -0.091962],
-      [-78.442490, -0.092769],
-      [-78.442933, -0.093376],
-      [-78.443378, -0.094377],
-      [-78.443623, -0.094979],
-      [-78.444009, -0.095912],
-      [-78.444342, -0.096767],
-      [-78.444632, -0.097454],
-      [-78.444976, -0.098267],
-      [-78.445209, -0.098915],
-      [-78.445229, -0.099215],
-      [-78.445374, -0.099460],
-      [-78.445772, -0.099723],
-      [-78.446200, -0.099996],
-      [-78.446827, -0.100391],
-      [-78.447318, -0.100717],
-      [-78.447933, -0.101132],
-      [-78.448738, -0.101554],
-      [-78.449215, -0.101817],
-      [-78.450184, -0.102385],
-      [-78.451414, -0.103122],
-      [-78.451496, -0.103170],
-      [-78.451479, -0.102235],
-    ];
-
-    return {
-      'coordinates': respaldoVialQuito,
-      'distanciaKm': 2.2,
-      'duracionMin': 4,
-    };
+    throw Exception(
+      'No se pudo calcular la ruta vial. El mapa no mostrara un recorrido inventado.',
+    );
   }
 
   static Future<Map<String, dynamic>> aceptarEIniciarRuta(

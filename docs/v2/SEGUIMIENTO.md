@@ -10,7 +10,7 @@ ese despliegue. No hay push, merge ni despliegue autorizado automatico.
 
 Requisito completo conservado en REQUISITOS_APROBADOS.md. Word completado leido
 con extraccion de su XML desde Downloads/AlumVid_Levantamiento_Correcciones_completo.docx.
-Los dos PDF no fueron localizados. Prevalece el prompt: bodeguero edita catalogo,
+Los dos PDF se localizaron junto al Word en Downloads y se extrajo su texto (11 y 10 paginas). Se revisaron sus ejemplos, formulas y limites; no se importan sus cifras. Prevalece el prompt: bodeguero edita catalogo,
 ajustes requieren aprobacion, no ahorro monetario ni metricas academicas.
 No se extraen datos ni credenciales de produccion.
 
@@ -40,8 +40,10 @@ No se extraen datos ni credenciales de produccion.
 - Ubicaciones: espacios y movimientos compartidos; faltan plano, capacidad y
   atributos fisicos. No calcular ocupacion sin una magnitud compatible conocida.
 - Logistica: rutas, despachos, POD, Greedy y telemetria. No se encontro generador
-  aleatorio o simulador en codigo productivo inspeccionado; esto no descarta
-  causas externas. Movil obtiene Geolocator con timeout 4s y timer 3s en pantalla;
+  aleatorio en Java. Se encontro simulacion en el cliente movil: avance de la
+  posicion por OSRM cada 3s, fallback fijo Quito y velocidad ficticia. EPOD
+  tambien sustitui­a GPS fallido por el destino. Causa identificada y corregida
+  en esta rama; no se ha desplegado. Movil obtiene Geolocator con timeout 4s y timer 3s en pantalla;
   no hay servicio foreground ni cola offline persistente. No afirmar background.
 - Temas: paleta compartida claro/oscuro; sin opcion sistema y controles duplicados
   en login, barra, menu lateral, perfil y Mas. Corregir primero en ambas apps.
@@ -77,7 +79,7 @@ flowchart LR
 
 | Fase / requisito | Estado inicial | Implementacion / archivos | Migracion | Pruebas / estado final |
 | --- | --- | --- | --- | --- |
-| 0 Auditoria | Sin trazabilidad V2 | Este informe, requisitos, inventario de archivos | No | Auditoria inicial completada; PDFs y version productiva no verificados |
+| 0 Auditoria | Sin trazabilidad V2 | Este informe, requisitos, inventario de archivos | No | Auditoria inicial completada; Referencias leidas; version productiva no verificada |
 | 1 Tema | Dos modos, controles duplicados | apariencia.dart; tres modos persistentes, observador de brillo y ajuste exclusivo de perfil/configuracion | No | Analisis limpio; pruebas de persistencia, sistema y preferencia manual aprobadas |
 | 1 Navegacion y layout | Roles seleccionables, perfil duplicado en Mas, ancho limitado | home_shell.dart, admin_dashboard_screen.dart e inventario_modulo.dart; union de accesos actuales, Mas separado, ancho completo | No | 23 pruebas moviles (2 omitidas); 40 web; 25 responsive en los 3 modos y 4 tamanos. Migracion backend de permisos aun pendiente |
 | 1 Validaciones | Reglas parciales por formulario; telefonos ya admiten fijo/movil en usuarios | Pendiente auditoria de todos los formularios | No | Pendiente |
@@ -135,3 +137,89 @@ Las pruebas responsive usan datos simulados aislados SOLO dentro del proceso de
 tests. No son registros ni indicadores empresariales reales. Se verifico el
 ancho del inventario superior a 1100px en viewport1440, sin estrechar detalles y
 formularios de lectura. Son pruebas de renderizado, no capturas de produccion.
+
+## Adelanto justificado de fase 6: retirar GPS ficticio
+
+La auditoria encontro una causa concreta, no una suposicion: navegacion_destino_screen
+movia el vehiculo por puntos OSRM y enviaba esas coordenadas cada tres segundos.
+Tambien forzaba coordenadas de Quito si el GPS estaba fuera de una caja geografica
+o fallaba; imponia velocidad 24.5/28/32.5 sin medicion. api_service incluia una
+ruta vial fija de respaldo; EPOD sustituia lecturas fallidas por coordenadas del
+destino. Se retiraron todas estas sustituciones.
+
+Ahora se comprueba ruta activa mediante el contrato obtenerRutaPorId, se muestra
+ruta planificada sin convertirla en posicion observada, y solo se envian lecturas
+Geolocator recientes (30s; tolerancia reloj futuro5s), no mock y precision<=100m.
+No se descartan posiciones reales por estar fuera de Quito. Vehiculo parado envia
+velocidad cero. Cadencia minima de envio5s, sensor distanceFilter5m, una peticion
+simultanea y deduplicacion de la misma captura. Se conserva timestamp del sensor.
+Los errores HTTP ya no se ocultan como si se hubiera recibido la muestra.
+
+EPOD exige GPS real valido; al fallar conserva el formulario, foto y firma y
+muestra el error. Nunca completa una entrega con coordenadas inventadas.
+
+Esto NO completa fase6: faltan foreground service, cola persistente offline,
+validacion server-side de precision/frescura/route ownership de telemetria,
+retencion anual, vehiculos y geocerca de retorno. El endpoint actual distribuye
+telemetria en memoria; no se afirma historial persistente ni segundo plano.
+Se conservan migraciones y correcciones PostGIS intactas.
+
+## Verificacion ejecutada de esta entrega incremental
+
+- Flutter pub get y analyze de web y movil: exit0, sin incidencias de analisis.
+- Movil tras corregir GPS: 28 pruebas aprobadas, 2 integraciones opcionales
+  omitidas. GPS de prueba construido dentro de tests; no se envio a produccion.
+- Web: 40 pruebas aprobadas. Suite responsive adicional: 25 aprobadas; comprueba
+  cuatro tamanos, los tres temas, tablas, navegacion, detalles y ancho de escritorio.
+- flutter build web release: exit0; artefacto local alumvid_admin_web/build/web.
+- flutter build apk release: exit0, misma clave privada existente verificada.
+- Paquete com.alumvid.mobile, version 1.1.0-dev.1, versionCode20261209.
+- Emulador independiente AlumVid_V2_QA (API35, puerto5560): instalacion exit0,
+  dos arranques frios Status:ok (1672ms claro, 1023ms oscuro); crash buffer vacio.
+  Son tiempos de arranque observados localmente, no rendimiento de la VPS.
+- Capturas reales revisadas: capturas/android-login-claro.png y
+  capturas/android-login-oscuro.png. No contienen credenciales ni datos de clientes.
+- No se inicio sesion de produccion ni se probaron entregas reales. Seguimiento
+  fisico, pantalla apagada, offline, notificaciones y flujos comerciales pendientes.
+- No se publicaron ni verificaron ocho imagenes Docker V2. Sin push ni despliegue.
+
+APK incremental de revision: `entrega-pruebas/AlumVid-V2-fase1-release.apk`.
+Tamano: 60275466 bytes (57.48 MiB).
+SHA256: `0d4935c75d7b64ad4e9f09da5a83a496b671aabe708d204c90a4d2a7254668f6`.
+No es la V2 final ni un reemplazo aprobado para produccion. Conservar la keystore
+actual y usar versionCode mayor a20261209 para las siguientes actualizaciones.
+Para instalar en un telefono con esta misma firma:
+
+```powershell
+adb install -r entrega-pruebas/AlumVid-V2-fase1-release.apk
+```
+
+Los archivos jks/key.properties y APK siguen excluidos de Git. En un telefono con
+firma antigua, no desinstalar sin respaldar y decidir la perdida de datos locales.
+La instalacion anterior del usuario se mantuvo intacta: se utilizo otro AVD.
+
+## Checklist de aceptacion vigente
+
+- [x] Rama independiente, requisitos y mapa inicial documentados.
+- [x] Word y PDF localizados y leidos; prioridad del prompt conservada.
+- [x] Tres temas, configuracion central y sin selectores duplicados.
+- [x] Mas separado del perfil, sin selector de rol en HomeShell.
+- [x] Ancho de inventario y regresion de escritorio comprobados.
+- [x] Posicion y evidencia inventadas retiradas del cliente movil.
+- [x] Compilaciones web/APK y arranque Android ejecutados.
+- [ ] Auditoria exhaustiva y correccion de todos los formularios y pantallas.
+- [ ] Roles/permisos V2 completos en todos los servicios, WS y clientes.
+- [ ] Producto maestro, variantes, foto persistente y migracion de stock.
+- [ ] Compras, proveedores, recepciones y ajustes con aprobacion.
+- [ ] Plano, capacidad verificable y restricciones de eliminacion de espacios.
+- [ ] Pedidos y devolucion fisica adaptados al modelo V2.
+- [ ] Vehiculos, retorno obligatorio y geocerca con pruebas servidor.
+- [ ] GPS foreground/background, cola offline, persistencia y retencion anual.
+- [ ] Dashboards reales, indicadores, filtros y exportaciones Excel/PDF.
+- [ ] Bandejas, notificaciones internas y FCM verificado en dispositivo.
+- [ ] Seeder V2 opt-in, migraciones nuevas y regresion PostgreSQL/PostGIS.
+- [ ] Mediciones VPS, imagenes verificadas, UAT y aceptacion final.
+
+Historial incremental: 0a959e1 auditoria; dbfec5b base visual. El siguiente commit
+registra la correccion GPS y esta evidencia. Ninguna fila pendiente equivale a
+funcionalidad implementada por existir en el documento de requisitos.
