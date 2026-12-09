@@ -86,7 +86,7 @@ seguro. Configurar los valores reales del recurso; no usar nombres de otro proye
 ```bash
 export PRODUCTION_ENV_FILE=/ruta/privada/alumvid.env
 export PRODUCTION_PROJECT_NAME=NOMBRE_REAL_DEL_RECURSO_EXISTENTE
-export EXPECTED_SQL_SHA256=6ef5b98ddf72ac8d04ef5f96d3ab76a2ebf457931e0aa20ea22892187cd9d063
+export EXPECTED_SQL_SHA256=d556bac695f0314997a5402d6d30eab053655082da1a3dce950b1ff7cd8a9af4
 bash scripts/production/reset-inventory-qa.sh /ruta/privada/inventario-vps.local.sql
 # Tras revisar el plan y confirmar el recurso correcto:
 bash scripts/production/reset-inventory-qa.sh /ruta/privada/inventario-vps.local.sql --apply
@@ -106,3 +106,7 @@ BD QA nueva en PostGIS16: migraciones actuales aplicadas; 1.382 productos,
 y sesion QA conservados. Segundo reset exitoso. Tabla inesperada bloquea el reset
 y conserva los 1.382 productos. Nunca se usaron credenciales productivas para esas
 pruebas. Pendiente: acceso al recurso VPS y ejecucion efectiva, salud y UAT posterior.
+
+El ensayo sobre la restauracion del servidor encontro spatial_ref_sys en logistica.
+La comprobacion reconoce tablas pertenecientes a la extension PostGIS mediante
+pg_depend/pg_extension y las conserva, sin permitir otras tablas desconocidas.

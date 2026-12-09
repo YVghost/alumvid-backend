@@ -40,7 +40,7 @@ def main():
         for schema, table in re.findall(r'CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(\w+)\.(\w+)',f.read_text(encoding='utf-8'),re.I):
             if schema in ('inventario','retazos','pedidos','ubicaciones','logistica'): tables.add((schema,table))
     allow = ','.join(lit(s+'.'+t) for s,t in sorted(tables))
-    sql += ["DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname IN ('inventario','retazos','pedidos','ubicaciones','logistica') AND tablename <> 'flyway_schema_history' AND schemaname||'.'||tablename NOT IN ("+allow+")) THEN RAISE EXCEPTION 'Unexpected application table: review reset scope'; END IF; END $$;",
+    sql += ["DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname IN ('inventario','retazos','pedidos','ubicaciones','logistica') AND tablename <> 'flyway_schema_history' AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_depend d ON d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e' JOIN pg_extension e ON d.refclassid='pg_extension'::regclass AND d.refobjid=e.oid WHERE n.nspname=schemaname AND c.relname=tablename AND e.extname='postgis') AND schemaname||'.'||tablename NOT IN ("+allow+")) THEN RAISE EXCEPTION 'Unexpected application table: review reset scope'; END IF; END $$;",
             'TRUNCATE TABLE '+','.join(s+'.'+t for s,t in sorted(tables))+';',
             "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM usuarios.app_user WHERE master AND active) THEN RAISE EXCEPTION 'No active master'; END IF; END $$;",
             'CREATE TEMP TABLE qa_actor AS SELECT id,full_name FROM usuarios.app_user WHERE master AND active;']
