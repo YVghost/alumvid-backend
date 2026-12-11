@@ -14,4 +14,12 @@ class PurchasesIntegrationTest {
  @Test void openReceiptsReserveRemainingIncomingQuantity(){service.receive(purchase,receipt(UUID.randomUUID(),7),"Bearer qa",actor);assertThrows(ApiSupport.Failure.class,()->service.receive(purchase,receipt(UUID.randomUUID(),4),"Bearer qa",actor));assertEquals(0,stock.effects);}
  @Test void warehouseResponsesDoNotContainUnitCosts(){var data=(Map<?,?>)service.get(purchase,actor);var lines=(List<Map<String,Object>>)data.get("lines");assertFalse(lines.getFirst().containsKey("unit_cost"));assertThrows(ApiSupport.Failure.class,()->service.create(new PurchasesApi.Create(UUID.randomUUID(),UUID.randomUUID(),"","",List.of(new PurchasesApi.Line(UUID.randomUUID(),1,null))),"Bearer qa",actor));}
  @Test void completedPartialReceiptsClosePurchase(){UUID a=UUID.randomUUID(),b=UUID.randomUUID();service.receive(purchase,receipt(a,4),"Bearer qa",actor);service.apply(a,"Bearer qa",actor);service.receive(purchase,receipt(b,6),"Bearer qa",actor);service.apply(b,"Bearer qa",actor);assertEquals("RECIBIDA",db.queryForObject("SELECT state FROM compras.purchase WHERE id=?",String.class,purchase));assertEquals(2,stock.effects);}
+ @Test void glassReceiptAcceptsActualHeightWithinReferenceAndRejectsOversize(){
+  db.update("UPDATE compras.line SET pieces_managed=true WHERE id=?",line);
+  stock.commands.put("summary",new HashMap<>(Map.of("kind","VIDRIO","fullWidthCm",183,"fullHeightCm",244)));
+  UUID id=UUID.randomUUID();service.receive(purchase,new PurchasesApi.Receipt(id,List.of(new PurchasesApi.Received(line,1,null,new BigDecimal("91.5"),new BigDecimal("122"),"R1"))),"Bearer qa",actor);
+  assertEquals(0,new BigDecimal("122").compareTo(db.queryForObject("SELECT height_cm FROM compras.receipt_line WHERE receipt_id=?",BigDecimal.class,id)));
+  var error=assertThrows(ApiSupport.Failure.class,()->service.receive(purchase,new PurchasesApi.Receipt(UUID.randomUUID(),List.of(new PurchasesApi.Received(line,1,null,new BigDecimal("91.5"),new BigDecimal("245"),"R1"))),"Bearer qa",actor));assertEquals(400,error.status);
+ }
+
 }

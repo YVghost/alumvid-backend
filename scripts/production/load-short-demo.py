@@ -111,7 +111,7 @@ try:
     for plate,model in [('PAA1234','Camioneta de reparto DEMO'),('PBB2345','Furgon de reparto DEMO'),('PCC3456','Camioneta de apoyo DEMO')]:
         once('fleet:'+plate,lambda plate=plate,model=model:call('/api/flota/vehicles','POST',{'plate':plate,'model':model,'active':True,'state':'DISPONIBLE'},token))
     if users()!=(ROOT/'users-before.private.json').read_text(): raise RuntimeError('Users changed during loading')
-    sql("UPDATE notificaciones.source_cursor SET started_at=CURRENT_TIMESTAMP WHERE source='operaciones'")
+    sql("TRUNCATE notificaciones.delivery,notificaciones.inbox,notificaciones.projected_event,notificaciones.stock_alert; UPDATE notificaciones.source_cursor SET started_at=CURRENT_TIMESTAMP WHERE source='operaciones'")
     state['complete']=True;save()
     print(json.dumps({'products':len(catalog['products']),'spaces':len(catalog['spaces']),'suppliers':2,'vehicles':3,'usersPreserved':True,'backup':'before-demo.dump','photos':15,'ordersCreated':0}))
 finally:
