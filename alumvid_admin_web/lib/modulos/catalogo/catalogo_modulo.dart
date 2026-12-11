@@ -1,3 +1,4 @@
+import '../../shared/ui.dart' show fmtNum, aNum;
 import '../inventario/inventario_modulo.dart' show categoriasProducto;
 import 'dart:typed_data';
 import 'dart:convert';
@@ -24,7 +25,7 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
   final _search = TextEditingController();
   int _page = 0;
   bool _cards = true, _low = false;
-  String _category = '', _state = 'TODOS';
+  String _category = '', _state = 'ACTIVO';
   final _thumbnails = <String, Future<Uint8List?>>{};
   void _load() {
     _future = Api.get('/api/inventario/masters', {
@@ -49,15 +50,32 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
     super.dispose();
   }
 
-  Future<void> _openMaster(dynamic r) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            _MasterDetail(id: '${r['id']}', permisos: widget.permisos),
-      ),
-    );
-    if (mounted) setState(_load);
+  Future<void> _openMaster(dynamic r, {bool manage = false}) async {
+    try {
+      Widget page = _MasterDetail(id: '${r['id']}', permisos: widget.permisos);
+      if (!manage && r['variants'] == 1) {
+        final master =
+            await Api.get('/api/inventario/masters/${r['id']}') as Map;
+        final variants = master['variants'] as List;
+        if (variants.length == 1) {
+          final product = Producto.fromJson(
+            Map<String, dynamic>.from(
+              await Api.get('/api/products/${variants.first['id']}'),
+            ),
+          );
+          page = ProductoDetalle(producto: product, permisos: widget.permisos);
+        }
+      }
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+      if (mounted) setState(_load);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
   }
 
   Future<Uint8List?> _thumb(String id) => _thumbnails.putIfAbsent(id, () async {
@@ -80,91 +98,17 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
               : Image.memory(s.data!, fit: BoxFit.contain),
         );
   Future<void> _new() async {
-    final sku = TextEditingController(),
-        name = TextEditingController(),
-        category = TextEditingController();
-    final form = GlobalKey<FormState>();
-    String? error;
-    bool busy = false;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: const Text('Producto maestro'),
-          content: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: sku,
-                  decoration: const InputDecoration(labelText: 'SKU maestro'),
-                  maxLength: 40,
-                  validator: (v) =>
-                      RegExp(r'^[A-Za-z0-9._-]{1,40}$').hasMatch(v ?? '')
-                      ? null
-                      : 'Codigo sin espacios',
-                ),
-                TextFormField(
-                  controller: name,
-                  maxLength: 150,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Obligatorio' : null,
-                ),
-                TextFormField(
-                  controller: category,
-                  maxLength: 60,
-                  decoration: const InputDecoration(
-                    labelText: 'Categoria (igual a sus variantes)',
-                  ),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Obligatorio' : null,
-                ),
-                if (error != null) Text(error!),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: busy ? null : () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      if (!form.currentState!.validate()) return;
-                      set(() => busy = true);
-                      try {
-                        await Api.post('/api/inventario/masters', {
-                          'sku': sku.text,
-                          'name': name.text.trim(),
-                          'category': category.text.trim(),
-                        });
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      } catch (e) {
-                        if (ctx.mounted) {
-                          set(() {
-                            busy = false;
-                            error = '$e';
-                          });
-                        }
-                      }
-                    },
-              child: const Text('Crear'),
-            ),
-          ],
-        ),
-      ),
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProductoForm()),
     );
-    if (saved == true && mounted) setState(_load);
+    if (mounted) setState(_load);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Catalogo maestro y variantes'),
+      title: const Text('Productos y existencias'),
       actions: [
         IconButton(
           tooltip: _cards ? 'Vista de tabla' : 'Vista de tarjetas',
@@ -179,7 +123,7 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
         ? FloatingActionButton.extended(
             onPressed: _new,
             icon: const Icon(Icons.add),
-            label: const Text('Maestro'),
+            label: const Text('Nuevo producto'),
           )
         : null,
     body: Column(
@@ -218,6 +162,7 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
               SizedBox(
                 width: 190,
                 child: DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _category,
                   items: [
                     const DropdownMenuItem(
@@ -239,6 +184,7 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
               SizedBox(
                 width: 160,
                 child: DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _state,
                   items: [
                     for (final v in ['TODOS', 'ACTIVO', 'INACTIVO'])
@@ -291,7 +237,7 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
                               width: c.maxWidth < 440
                                   ? c.maxWidth
                                   : c.maxWidth / (c.maxWidth / 220).floor(),
-                              height: 260,
+                              height: 292,
                               child: Card(
                                 child: InkWell(
                                   onTap: () => _openMaster(r),
@@ -301,7 +247,29 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        Expanded(child: _image(r)),
+                                        Expanded(
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              _image(r),
+                                              Positioned(
+                                                top: 0,
+                                                right: 0,
+                                                child: IconButton(
+                                                  tooltip:
+                                                      'Ficha, variantes y foto',
+                                                  icon: const Icon(
+                                                    Icons.more_horiz,
+                                                  ),
+                                                  onPressed: () => _openMaster(
+                                                    r,
+                                                    manage: true,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                         const SizedBox(height: 8),
                                         Text(
                                           '${r['name']}',
@@ -311,6 +279,24 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
                                             context,
                                           ).textTheme.titleSmall,
                                         ),
+                                        Text(
+                                          'Existencia: ${fmtNum(aNum(r['stock']))} unid.',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            color: r['low_stock'] == true
+                                                ? Theme.of(
+                                                    context,
+                                                  ).colorScheme.error
+                                                : Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary,
+                                          ),
+                                        ),
+                                        if (r['low_stock'] == true)
+                                          const Text(
+                                            'Stock bajo',
+                                            style: TextStyle(fontSize: 12),
+                                          ),
                                         Text(
                                           '${r['sku']}',
                                           maxLines: 1,
@@ -339,6 +325,7 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
                           DataColumn(label: Text('SKU')),
                           DataColumn(label: Text('Producto')),
                           DataColumn(label: Text('Categoria')),
+                          DataColumn(label: Text('Existencia')),
                           DataColumn(label: Text('Variantes')),
                         ],
                         rows: [
@@ -365,6 +352,9 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
                                   ),
                                 ),
                                 DataCell(Text('${r['category']}')),
+                                DataCell(
+                                  Text('${fmtNum(aNum(r['stock']))} unid.'),
+                                ),
                                 DataCell(Text('${r['variants']}')),
                               ],
                             ),

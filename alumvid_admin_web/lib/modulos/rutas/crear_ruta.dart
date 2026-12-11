@@ -15,28 +15,136 @@ Future<List<Map<String, dynamic>>?> completarUbicaciones(
   List<Map<String, dynamic>> pedidos,
 ) async {
   final items = <Map<String, dynamic>>[];
-  for (final p in pedidos) {
-    if (p['delivery_latitude'] != null && p['delivery_longitude'] != null) {
-      items.add({'pedidoId': p['id']});
-      continue;
-    }
-    final u = await Navigator.of(context).push<UbicacionElegida>(
-      MaterialPageRoute(
-        builder: (_) => ConTemaAlumVid(
-          child: MapaSelectorScreen(
-            titulo: 'Ubicación del pedido #${p['number']}',
+  try {
+    for (final p in pedidos) {
+      final detail = await Api.pedido('${p['id']}');
+      if (!context.mounted) return null;
+      final ready = <String, double>{};
+      for (final f in detail['fulfillments'] as List) {
+        final id = '${f['line_id']}';
+        ready[id] =
+            (ready[id] ?? 0) +
+            aNum(f['quantity']) -
+            aNum(f['delivered_quantity']) -
+            aNum(f['returned_quantity']) -
+            aNum(f['dispatched_quantity']);
+      }
+      final lines = (detail['lines'] as List)
+          .where((l) => (ready['${l['id']}'] ?? 0) > 0)
+          .toList();
+      if (lines.isEmpty) {
+        throw StateError(
+          'Este pedido ya no tiene material preparado disponible para enviar. Actualiza la bandeja.',
+        );
+      }
+      final values = {
+        for (final l in lines) '${l['id']}': ready['${l['id']}']!,
+      };
+      String? error;
+      final selected = await showDialog<List<Map<String, dynamic>>>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, set) => AlertDialog(
+            title: Text('Carga del pedido #${p['number']}'),
+            content: SizedBox(
+              width: 450,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Indica cuanto llevar en esta ruta. El resto permanece reservado en bodega; no se marca como entregado.',
+                    ),
+                    for (final l in lines)
+                      TextFormField(
+                        initialValue: '${values['${l['id']}']}',
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: '${l['product_name']}',
+                          helperText:
+                              'Preparado disponible: ${fmtNum(ready['${l['id']}']!)}. Usa 0 para no cargarlo.',
+                        ),
+                        onChanged: (v) => values['${l['id']}'] =
+                            double.tryParse(v.replaceAll(',', '.')) ?? -1,
+                      ),
+                    if (error != null)
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.error,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (values.entries.any(
+                    (e) =>
+                        !e.value.isFinite ||
+                        e.value < 0 ||
+                        e.value > ready[e.key]!,
+                  )) {
+                    set(
+                      () => error =
+                          'Revisa las cantidades: no deben superar lo preparado.',
+                    );
+                    return;
+                  }
+                  final result = [
+                    for (final e in values.entries)
+                      if (e.value > 0) {'lineId': e.key, 'quantity': e.value},
+                  ];
+                  if (result.isEmpty) {
+                    set(
+                      () => error =
+                          'Selecciona al menos una unidad para este pedido.',
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx, result);
+                },
+                child: const Text('Confirmar carga de esta ruta'),
+              ),
+            ],
           ),
         ),
-      ),
-    );
-    if (u == null) return null;
-    items.add({
-      'pedidoId': p['id'],
-      'latitud': u.punto.latitude,
-      'longitud': u.punto.longitude,
-    });
+      );
+      if (selected == null || !context.mounted) return null;
+      if (p['delivery_latitude'] != null && p['delivery_longitude'] != null) {
+        items.add({'pedidoId': p['id'], 'lineas': selected});
+        continue;
+      }
+      final u = await Navigator.of(context).push<UbicacionElegida>(
+        MaterialPageRoute(
+          builder: (_) => ConTemaAlumVid(
+            child: MapaSelectorScreen(
+              titulo: 'Ubicación del pedido #${p['number']}',
+            ),
+          ),
+        ),
+      );
+      if (u == null) return null;
+      items.add({
+        'pedidoId': p['id'],
+        'lineas': selected,
+        'latitud': u.punto.latitude,
+        'longitud': u.punto.longitude,
+      });
+    }
+    return items;
+  } catch (e) {
+    if (context.mounted) avisoError(context, e);
+    return null;
   }
-  return items;
 }
 
 /// Hoja para elegir chofer: solo los disponibles se pueden seleccionar.
@@ -276,6 +384,9 @@ class _CrearRutaState extends State<CrearRuta> {
   final _codigo = TextEditingController();
   final _desc = TextEditingController();
   Map<String, dynamic>? _chofer;
+  Map<String, dynamic>? _vehiculo;
+  Map<String, dynamic>? _rutaCreada;
+  final String _asignacionId = Api.nuevoId();
   late final List<Map<String, dynamic>> _pedidos = [...widget.pedidos];
   bool _guardando = false;
 
@@ -300,6 +411,11 @@ class _CrearRutaState extends State<CrearRuta> {
     if (c != null) setState(() => _chofer = c);
   }
 
+  Future<void> _elegirVehiculo() async {
+    final selected = await seleccionarVehiculoDisponible(context);
+    if (selected != null && mounted) setState(() => _vehiculo = selected);
+  }
+
   Future<void> _agregarPedidos() async {
     final r = await elegirPedidosListos(
       context,
@@ -309,15 +425,26 @@ class _CrearRutaState extends State<CrearRuta> {
   }
 
   Future<void> _crear() async {
+    if (_guardando) return;
     if (_chofer == null) {
       avisoError(context, 'Elige un chofer disponible');
       return;
     }
-    final items = await completarUbicaciones(context, _pedidos);
-    if (items == null) return;
+    if (_vehiculo == null) {
+      avisoError(context, 'Elige un vehículo disponible');
+      return;
+    }
     setState(() => _guardando = true);
     try {
-      final ruta = await Api.crearRuta(
+      final items = _rutaCreada == null
+          ? await completarUbicaciones(context, _pedidos)
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      if (items == null) {
+        setState(() => _guardando = false);
+        return;
+      }
+      final ruta = _rutaCreada ??= await Api.crearRuta(
         choferId: '${_chofer!['id']}',
         codigo: _codigo.text.trim().isEmpty
             ? null
@@ -325,6 +452,10 @@ class _CrearRutaState extends State<CrearRuta> {
         comentarios: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
         pedidos: items,
       );
+      await Api.post('/api/flota/vehicles/${_vehiculo!['id']}/assign', {
+        'requestId': _asignacionId,
+        'routeId': ruta['id'],
+      });
       if (!mounted) return;
       avisoOk(
         context,
@@ -334,7 +465,12 @@ class _CrearRutaState extends State<CrearRuta> {
     } catch (e) {
       if (mounted) {
         setState(() => _guardando = false);
-        avisoError(context, e);
+        avisoError(
+          context,
+          _rutaCreada == null
+              ? e
+              : 'La ruta ya fue creada. Falta asignar el vehículo: ${limpiarError(e)}. Elige uno disponible y reintenta; no se duplicará la ruta.',
+        );
       }
     }
   }
@@ -368,6 +504,22 @@ class _CrearRutaState extends State<CrearRuta> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const SeccionTitulo('Veh?culo'),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.local_shipping_outlined),
+              title: Text(
+                _vehiculo == null
+                    ? 'Elegir vehículo disponible'
+                    : '${_vehiculo!['plate']} · ${_vehiculo!['model']}',
+              ),
+              subtitle: const Text(
+                'Obligatorio · la disponibilidad se verifica al asignar',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _guardando ? null : _elegirVehiculo,
+            ),
+          ),
           const SeccionTitulo('Chofer'),
           Card(
             clipBehavior: Clip.antiAlias,
@@ -446,5 +598,62 @@ class _CrearRutaState extends State<CrearRuta> {
         ],
       ),
     );
+  }
+}
+
+Future<Map<String, dynamic>?> seleccionarVehiculoDisponible(
+  BuildContext context,
+) async {
+  try {
+    final response =
+        await Api.get('/api/flota/vehicles', {'size': '100'}) as Map;
+    if (!context.mounted) return null;
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(
+              title: Text('Seleccionar vehículo'),
+              subtitle: Text(
+                'Solo vehículos activos y libres pueden asignarse.',
+              ),
+            ),
+            for (final raw in response['items'] as List)
+              Builder(
+                builder: (_) {
+                  final v = Map<String, dynamic>.from(raw as Map);
+                  final free =
+                      v['active'] == true &&
+                      v['state'] == 'DISPONIBLE' &&
+                      v['route_id'] == null;
+                  return ListTile(
+                    enabled: free,
+                    leading: const Icon(Icons.local_shipping_outlined),
+                    title: Text('${v['plate']} · ${v['model']}'),
+                    subtitle: Text(
+                      v['route_id'] != null
+                          ? 'Ocupado: tiene una ruta asignada'
+                          : free
+                          ? 'Disponible'
+                          : 'Inactivo o en mantenimiento',
+                    ),
+                    onTap: free ? () => Navigator.pop(ctx, v) : null,
+                  );
+                },
+              ),
+            if ((response['items'] as List).isEmpty)
+              const ListTile(
+                title: Text('Registra primero un vehículo en Flota.'),
+              ),
+          ],
+        ),
+      ),
+    );
+    return selected;
+  } catch (e) {
+    if (context.mounted) avisoError(context, e);
+    return null;
   }
 }

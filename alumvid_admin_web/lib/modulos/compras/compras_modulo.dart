@@ -1,10 +1,16 @@
+import '../proveedores/proveedores_modulo.dart' show mostrarFormularioProveedor;
 import 'package:flutter/material.dart';
 import '../../services/api_negocio.dart';
 import '../../shared/permisos.dart';
 import '../../shared/selector_producto.dart';
 
 class ComprasModulo extends StatefulWidget {
-  const ComprasModulo({super.key, required this.permisos});
+  const ComprasModulo({
+    super.key,
+    required this.permisos,
+    this.abrirRegistro = false,
+  });
+  final bool abrirRegistro;
   final Permisos permisos;
   @override
   State<ComprasModulo> createState() => _ComprasModuloState();
@@ -21,6 +27,9 @@ class _ComprasModuloState extends State<ComprasModulo> {
   void initState() {
     super.initState();
     _load();
+    if (widget.abrirRegistro) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _new());
+    }
   }
 
   void _refresh() {
@@ -33,7 +42,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
       if (!mounted) return;
       final reference = TextEditingController(),
           notes = TextEditingController();
-      String? supplier, error;
+      String? supplier, error, purchaseId;
       bool busy = false;
       final lines = <Map<String, dynamic>>[];
       final command = Api.nuevoId();
@@ -41,7 +50,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, set) => AlertDialog(
-            title: const Text('Registrar compra'),
+            title: const Text('Registrar recepci?n de compra'),
             content: SizedBox(
               width: 560,
               child: SingleChildScrollView(
@@ -49,6 +58,8 @@ class _ComprasModuloState extends State<ComprasModulo> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
+                      key: ValueKey(supplier),
+                      initialValue: supplier,
                       isExpanded: true,
                       items: [
                         for (final s in suppliers)
@@ -60,6 +71,23 @@ class _ComprasModuloState extends State<ComprasModulo> {
                       onChanged: (v) => supplier = v,
                       decoration: const InputDecoration(labelText: 'Proveedor'),
                     ),
+                    if (widget.permisos.usuario.can('SUPPLIERS_MANAGE'))
+                      TextButton.icon(
+                        icon: const Icon(Icons.person_add_alt),
+                        label: const Text('Crear proveedor nuevo'),
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final added = await mostrarFormularioProveedor(
+                                  ctx,
+                                );
+                                if (added == null || !ctx.mounted) return;
+                                set(() {
+                                  suppliers.add(added);
+                                  supplier = '${added['id']}';
+                                });
+                              },
+                      ),
                     TextField(
                       controller: reference,
                       maxLength: 150,
@@ -172,7 +200,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
                         }
                         set(() => busy = true);
                         try {
-                          await Api.post('/api/compras', {
+                          final created = await Api.post('/api/compras', {
                             'requestId': command,
                             'supplierId': supplier,
                             'reference': reference.text.trim(),
@@ -187,6 +215,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
                                 },
                             ],
                           });
+                          purchaseId = '${created['id']}';
                           if (ctx.mounted) Navigator.pop(ctx, true);
                         } catch (e) {
                           if (ctx.mounted) {
@@ -197,13 +226,16 @@ class _ComprasModuloState extends State<ComprasModulo> {
                           }
                         }
                       },
-                child: const Text('Guardar'),
+                child: const Text('Guardar ficha y recibir material'),
               ),
             ],
           ),
         ),
       );
-      if (saved == true) _refresh();
+      if (saved == true) {
+        _refresh();
+        if (purchaseId != null && mounted) await _open(purchaseId!);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -226,7 +258,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Compras'),
+      title: const Text('Recepciones e historial'),
       actions: [
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ],
@@ -235,7 +267,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
         ? FloatingActionButton.extended(
             onPressed: _new,
             icon: const Icon(Icons.add),
-            label: const Text('Compra'),
+            label: const Text('Nueva recepci?n'),
           )
         : null,
     body: FutureBuilder<dynamic>(
@@ -256,7 +288,8 @@ class _ComprasModuloState extends State<ComprasModulo> {
                   onTap: () => _open('${r['id']}'),
                 ),
               ),
-            if (rows.isEmpty) const ListTile(title: Text('No hay compras')),
+            if (rows.isEmpty)
+              const ListTile(title: Text('A?n no hay recepciones registradas')),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -431,9 +464,8 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
                     ),
                     TextFormField(
                       controller: height,
-                      readOnly: true,
                       decoration: const InputDecoration(
-                        labelText: 'Alto del formato (cm)',
+                        labelText: 'Alto real (cm)',
                       ),
                       validator: positive,
                     ),

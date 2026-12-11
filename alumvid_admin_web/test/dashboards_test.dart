@@ -138,6 +138,10 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Filtros y período'));
+    await t.tap(find.text('Filtros y período'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Hoy'));
     await t.tap(find.text('Hoy'));
     await t.pumpAndSettle();
     expect(calls.last['from'], calls.last['to']);

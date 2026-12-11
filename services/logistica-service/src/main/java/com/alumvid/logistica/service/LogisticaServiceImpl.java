@@ -131,18 +131,30 @@ public class LogisticaServiceImpl implements LogisticaService {
         return chofer;
     }
 
+    // Publish only committed routes: consumers immediately reload through HTTP.
+    private void afterCommit(Runnable action) {
+        Runnable safe = () -> { try { action.run(); } catch (Exception ex) {
+            log.warn("No se pudo publicar la actualizacion de rutas", ex);
+        }};
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override public void afterCommit() { safe.run(); }
+                });
+        } else safe.run();
+    }
+
     private void avisarChofer(Ruta r) {
         if (r.getChofer() != null) {
-            messagingTemplate.convertAndSend("/topic/choferes/" + r.getChofer().getId() + "/rutas-asignadas", mapearARutaResponse(r));
+            String topic = "/topic/choferes/" + r.getChofer().getId() + "/rutas-asignadas";
+            var response = mapearARutaResponse(r);
+            afterCommit(() -> messagingTemplate.convertAndSend(topic, response));
         }
     }
 
     private void notificarActualizacionTablero() {
-        try {
-            messagingTemplate.convertAndSend("/topic/tablero-actualizaciones", Map.of("timestamp", System.currentTimeMillis()));
-        } catch (Exception e) {
-            log.warn("No se pudo emitir evento de actualizacion de tablero: {}", e.getMessage());
-        }
+        afterCommit(() -> messagingTemplate.convertAndSend("/topic/tablero-actualizaciones",
+            Map.of("timestamp", System.currentTimeMillis())));
     }
 
     private UUID envioDe(Despacho d) {

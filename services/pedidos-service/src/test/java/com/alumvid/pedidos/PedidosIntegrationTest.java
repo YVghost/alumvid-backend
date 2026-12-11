@@ -58,7 +58,17 @@ class PedidosIntegrationTest {
     @Test void twoSmallRemnantsDoNotFitOneLongProfile(){UUID p=material(false);piece(p,"3.2",false);piece(p,"3.2",false);assertEquals(false,service.availability(List.of(cut(p,"1","6.4"))).get("available"));}
     @Test void multipleCutsShareOneReservedSourceAndLeftoverReturnsAfterPreparation(){UUID p=material(false),source=piece(p,"6.4",false);UUID order=create(List.of(cut(p,"2","1.6")),false);act(order,"confirm");assertEquals(1,db.queryForObject("SELECT count(*) FROM inventario.stock_reservation WHERE order_id=? AND state='ACTIVA'",Integer.class,order));act(order,"prepare");eq("0.5",db.queryForObject("SELECT stock FROM inventario.product WHERE id=?",BigDecimal.class,p));assertEquals(1,db.queryForObject("SELECT count(*) FROM retazos.piece WHERE product_id=? AND state='DISPONIBLE' AND length_m=3.2",Integer.class,p));}
     @Test void glassKeepsHeightAndUsesWidthAndWaste(){UUID p=material(true);piece(p,"183",true);var l=new PedidosApi.Line(p,d("1"),null,d("3"),d("244"),d("0.1"),d("15"));UUID order=create(List.of(l),false);act(order,"confirm");act(order,"prepare");eq("179.9",db.queryForObject("SELECT width_cm FROM retazos.piece WHERE product_id=? AND state='DISPONIBLE'",BigDecimal.class,p));eq("244",db.queryForObject("SELECT height_cm FROM retazos.piece WHERE product_id=? AND state='DISPONIBLE'",BigDecimal.class,p));eq("0.983060109290",db.queryForObject("SELECT stock FROM inventario.product WHERE id=?",BigDecimal.class,p));}
-    @Test void glassDifferentHeightIsRejected(){UUID p=material(true);assertEquals(400,assertThrows(PedidosError.class,()->service.availability(List.of(new PedidosApi.Line(p,d("1"),null,d("3"),d("100"),null,d("10"))))).status);}
+    @Test void measuredGlassHeightMustMatchAvailableRectangle(){
+        UUID p=material(true);UUID source=piece(p,"91.5",true);
+        db.update("UPDATE retazos.piece SET height_cm=122 WHERE id=?",source);
+        db.update("UPDATE inventario.product SET stock=0.25 WHERE id=?",p);
+        var desired=new PedidosApi.Line(p,d("1"),null,d("30"),d("122"),null,d("10"));
+        assertEquals(true,service.availability(List.of(desired)).get("available"));
+        assertEquals(false,service.availability(List.of(new PedidosApi.Line(p,d("1"),null,d("30"),d("244"),null,d("10")))).get("available"));
+        UUID order=create(List.of(desired),false);act(order,"confirm");act(order,"prepare");
+        eq("122",db.queryForObject("SELECT height_cm FROM retazos.piece WHERE product_id=? AND state='PREPARADO'",BigDecimal.class,p));
+        assertEquals(400,assertThrows(PedidosError.class,()->service.availability(List.of(new PedidosApi.Line(p,d("1"),null,d("3"),d("245"),null,d("10"))))).status);
+    }
     @Test void unallocatedStockCannotBePromisedAsKnownPieces(){UUID p=material(false);db.update("UPDATE inventario.product SET stock=1 WHERE id=?",p);db.update("UPDATE retazos.material_format SET unallocated_measure=6.4 WHERE product_id=?",p);assertEquals(false,service.availability(List.of(cut(p,"1","1"))).get("available"));}
     @Test void deliveryStatesAndDelayRequireValidTransitions(){UUID p=product("2"),order=create(List.of(line(p,"1")),true);act(order,"confirm");act(order,"delay");assertEquals("RETRASADO",state(order));act(order,"resume");assertEquals("POR_PREPARAR",state(order));act(order,"prepare");assertEquals(409,assertThrows(PedidosError.class,()->act(order,"deliver")).status);act(order,"dispatch");act(order,"deliver");assertEquals("ENTREGADO",state(order));}
     @Test void cancellingPreparedMaterialReturnsOnlyActualPieces(){UUID p=material(false);piece(p,"6.4",false);UUID order=create(List.of(cut(p,"1","3.2")),false);act(order,"confirm");act(order,"prepare");act(order,"cancel");eq("1",db.queryForObject("SELECT stock FROM inventario.product WHERE id=?",BigDecimal.class,p));assertEquals("CANCELADO",state(order));}
@@ -174,6 +184,18 @@ class PedidosIntegrationTest {
     void complete(UUID shipment){db.queryForObject("SELECT pedidos.complete_commercial_dispatch(?) IS NULL",Boolean.class,dispatch(shipment));}
     void cancelShipment(UUID shipment){db.queryForObject("SELECT pedidos.cancel_commercial_dispatch(?,'Cancelado en viaje') IS NULL",Boolean.class,dispatch(shipment));}
 
+    @Test void shipmentTrackingDistinguishesPlannedFromInTransitAndKeepsPartialQuantity() {
+        UUID p=product("5"),order=create(List.of(line(p,"5")),true);act(order,"prepare");UUID shipment=link(order,"2");
+        UUID route=db.queryForObject("SELECT route_id FROM pedidos.commercial_shipment WHERE id=?",UUID.class,shipment);
+        db.execute("CREATE SCHEMA IF NOT EXISTS logistica; CREATE TABLE logistica.rutas(id UUID PRIMARY KEY,codigo_ruta TEXT,estado TEXT)");
+        db.update("INSERT INTO logistica.rutas VALUES (?,'QA-PARCIAL','PENDIENTE')",route);
+        var planned=(Map<?,?>)((List<?>)service.get(order).get("shipments")).getFirst();
+        assertEquals("PENDIENTE",planned.get("route_state"));eq("2",planned.get("shipment_quantity"));
+        db.update("UPDATE logistica.rutas SET estado='EN_CURSO' WHERE id=?",route);
+        var moving=(Map<?,?>)((List<?>)service.get(order).get("shipments")).getFirst();
+        assertEquals("EN_CURSO",moving.get("route_state"));assertEquals("QA-PARCIAL",moving.get("route_code"));
+        eq("0",db.queryForObject("SELECT delivered_quantity FROM pedidos.order_line WHERE order_id=?",BigDecimal.class,order));
+    }
     @Test void linkedDeliveryUpdatesExactQuantityOnceAndRenewsPartialDeadline(){
         UUID p=product("10"),order=create(List.of(line(p,"10")),true);act(order,"prepare");UUID shipment=link(order,"4");
         db.update("UPDATE pedidos.sale_order SET expires_at=CURRENT_TIMESTAMP+interval '1 hour' WHERE id=?",order);

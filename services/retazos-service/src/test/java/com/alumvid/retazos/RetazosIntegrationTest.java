@@ -104,10 +104,19 @@ class RetazosIntegrationTest {
         eq("0.983606557377",result.get("stockAfter"));assertEquals("TRANSFORMADO",repository.piece(id,origin).state());
         assertEquals(origin,rest.parentId());
     }
-    @Test void glassCannotChangeHeightOrExceedReference() {
+    @Test void glassMeasuredRectangleKeepsAreaAndCannotExceedReference() {
         UUID id=glass();
-        assertEquals(400,assertThrows(RetazosError.class,()->service.register(id,new RetazosApi.RegisterInput(UUID.randomUUID(),RetazosApi.EntryMode.NUEVO,1,null,d("180"),d("240"),"","No permitido"),ADMIN)).status);
+        var measured=service.register(id,new RetazosApi.RegisterInput(UUID.randomUUID(),RetazosApi.EntryMode.NUEVO,1,null,d("91.5"),d("122"),"","Retazo medido"),ADMIN);
+        eq("0.25",measured.get("stockAfter"));
+        var rectangle=repository.piece(id,first(measured));eq("91.5",rectangle.widthCm());eq("122",rectangle.heightCm());
+        assertEquals(400,assertThrows(RetazosError.class,()->service.register(id,new RetazosApi.RegisterInput(UUID.randomUUID(),RetazosApi.EntryMode.NUEVO,1,null,d("180"),d("245"),"","No permitido"),ADMIN)).status);
         assertEquals(400,assertThrows(RetazosError.class,()->profile(id,"3.2",1)).status);
+    }
+    @Test void shorterHeightRemnantCannotBlockFullHeightCut() {
+        UUID id=glass();
+        UUID full=first(service.register(id,new RetazosApi.RegisterInput(UUID.randomUUID(),RetazosApi.EntryMode.NUEVO,1,null,d("183"),d("244"),"","Plancha completa"),ADMIN));
+        service.register(id,new RetazosApi.RegisterInput(UUID.randomUUID(),RetazosApi.EntryMode.NUEVO,1,null,d("91.5"),d("122"),"","Retazo de menor alto"),ADMIN);
+        assertDoesNotThrow(()->service.cut(id,full,new RetazosApi.CutInput(UUID.randomUUID(),null,d("30"),null,d("0"),"Franja de alto completo"),WAREHOUSE));
     }
     @Test void cuttingIncludesWasteAndDoesNotDoubleCountOriginal() {
         UUID id=aluminum("0");UUID origin=first(profile(id,"6.4",1));

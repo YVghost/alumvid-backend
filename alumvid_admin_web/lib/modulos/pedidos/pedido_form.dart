@@ -18,11 +18,14 @@ class _Linea {
   final precio = TextEditingController();
   final medida =
       TextEditingController(); // largo (m) para aluminio, ancho (cm) para vidrio
+  late final alto = TextEditingController(
+    text: '${producto['fullHeightCm'] ?? ''}',
+  );
   Map<String, dynamic>? disponibilidad;
 
   bool get porPiezas => producto['piecesManaged'] == true;
   String get tipo => aTexto(producto['kind']);
-  double? get altoVidrio => aNumONulo(producto['fullHeightCm']);
+  double? get altoVidrio => double.tryParse(alto.text.replaceAll(',', '.'));
   double? get largoCompleto => aNumONulo(producto['fullLengthM']);
   double? get anchoCompleto => aNumONulo(producto['fullWidthCm']);
 
@@ -30,6 +33,7 @@ class _Linea {
     cantidad.dispose();
     precio.dispose();
     medida.dispose();
+    alto.dispose();
   }
 
   Map<String, dynamic> json() {
@@ -611,8 +615,7 @@ class _PedidoFormState extends State<PedidoForm> {
                         ),
                         decoration: InputDecoration(
                           labelText: 'Ancho (cm)',
-                          helperText:
-                              'Alto fijo ${fmtNum(l.altoVidrio ?? 0)} cm',
+                          helperText: 'Ancho de la pieza solicitada',
                         ),
                         validator: (v) {
                           final n = double.tryParse(
@@ -623,6 +626,28 @@ class _PedidoFormState extends State<PedidoForm> {
                             return 'Supera la plancha';
                           }
                           return null;
+                        },
+                      ),
+                    ),
+                  if (esVidrio)
+                    SizedBox(
+                      width: 170,
+                      child: TextFormField(
+                        controller: l.alto,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Alto (cm)',
+                          helperText: 'Se buscan retazos de este alto',
+                        ),
+                        validator: (v) {
+                          final n =
+                              double.tryParse((v ?? '').replaceAll(',', '.')) ??
+                              0;
+                          return n <= 0 || n > aNum(l.producto['fullHeightCm'])
+                              ? 'Revisa el alto de referencia'
+                              : null;
                         },
                       ),
                     ),

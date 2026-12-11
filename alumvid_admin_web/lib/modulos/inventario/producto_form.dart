@@ -1,3 +1,4 @@
+import '../../services/api_negocio.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/producto.dart';
@@ -46,11 +47,28 @@ class _ProductoFormState extends State<ProductoForm> {
   late bool _activo = widget.producto?.active ?? true;
   bool _guardando = false;
 
+  Producto? _creado;
+  final _anchoCompleto = TextEditingController();
+  final _altoCompleto = TextEditingController();
+  final _largoCompleto = TextEditingController();
+  bool get _configuraFormato =>
+      widget.producto?.piecesManaged != true &&
+      {'VIDRIO', 'ALUMINIO'}.contains(_categoria);
   bool get _editando => widget.producto != null;
 
   @override
   void dispose() {
-    for (final c in [_code, _name, _min, _sup, _ext, _desc]) {
+    for (final c in [
+      _code,
+      _name,
+      _min,
+      _sup,
+      _ext,
+      _desc,
+      _anchoCompleto,
+      _altoCompleto,
+      _largoCompleto,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -76,7 +94,26 @@ class _ProductoFormState extends State<ProductoForm> {
       if (_editando) {
         await ApiService.actualizarProducto(widget.producto!.id, data);
       } else {
-        await ApiService.crearProducto(data);
+        if (_creado == null) {
+          _creado = await ApiService.crearProducto(data);
+        } else {
+          await ApiService.actualizarProducto(_creado!.id, data);
+        }
+      }
+      if (_configuraFormato) {
+        double value(TextEditingController c) =>
+            double.parse(c.text.replaceAll(',', '.'));
+        await Api.put(
+          '/api/retazos/products/${widget.producto?.id ?? _creado!.id}/format',
+          {
+            'kind': _categoria,
+            if (_categoria == 'ALUMINIO') 'fullLengthM': value(_largoCompleto),
+            if (_categoria == 'VIDRIO') ...{
+              'fullWidthCm': value(_anchoCompleto),
+              'fullHeightCm': value(_altoCompleto),
+            },
+          },
+        );
       }
       if (!mounted) return;
       avisoOk(context, _editando ? 'Producto actualizado' : 'Producto creado');
@@ -112,7 +149,7 @@ class _ProductoFormState extends State<ProductoForm> {
           children: [
             TextFormField(
               controller: _code,
-              enabled: !_editando,
+              enabled: !_editando && _creado == null,
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(labelText: 'Código *'),
               validator: (v) => (v ?? '').trim().isEmpty ? 'Obligatorio' : null,
@@ -135,6 +172,36 @@ class _ProductoFormState extends State<ProductoForm> {
               ],
               onChanged: (v) => setState(() => _categoria = v ?? _categoria),
             ),
+            if (_configuraFormato) ...[
+              gap,
+              const Text(
+                'Medidas de la unidad completa de referencia',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const Text(
+                'El stock se calcula desde estas medidas. Cada retazo conserva su ancho y alto reales.',
+              ),
+              for (final field
+                  in _categoria == 'VIDRIO'
+                      ? [
+                          ("Ancho completo (cm)", _anchoCompleto),
+                          ("Alto completo (cm)", _altoCompleto),
+                        ]
+                      : [("Largo completo (m)", _largoCompleto)]) ...[
+                gap,
+                TextFormField(
+                  controller: field.$2,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(labelText: field.$1),
+                  validator: (v) =>
+                      (double.tryParse((v ?? '').replaceAll(',', '.')) ?? 0) > 0
+                      ? null
+                      : 'Indica una medida positiva',
+                ),
+              ],
+            ],
             gap,
             InputDecorator(
               decoration: const InputDecoration(

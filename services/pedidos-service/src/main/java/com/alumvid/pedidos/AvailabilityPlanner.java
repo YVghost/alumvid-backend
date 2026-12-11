@@ -18,8 +18,8 @@ class AvailabilityPlanner {
     AvailabilityPlanner(JdbcTemplate db) {this.db=db;}
     Map<String,Object> product(UUID id) {return db.queryForList("SELECT p.*,f.kind,f.full_length_m,f.full_width_cm,f.full_height_cm,f.unallocated_measure FROM inventario.product p LEFT JOIN retazos.material_format f ON f.product_id=p.id WHERE p.id=?",id).stream().findFirst().orElseThrow(()->new PedidosError(404,"Producto no encontrado: "+id));}
     static class StockPiece {
-        UUID id;BigDecimal remaining;BigDecimal full;String location;
-        StockPiece(Map<String,Object> r,boolean aluminum,BigDecimal full) {id=uuid(r.get("id"));remaining=decimal(r.get(aluminum?"length_m":"width_cm"));this.full=full;location=(String)r.get("location");}
+        UUID id;BigDecimal remaining;BigDecimal full;BigDecimal height;String location;
+        StockPiece(Map<String,Object> r,boolean aluminum,BigDecimal full) {id=uuid(r.get("id"));remaining=decimal(r.get(aluminum?"length_m":"width_cm"));this.full=full;height=decimal(r.get("height_cm"));location=(String)r.get("location");}
     }
     Plan plan(List<PedidosApi.Line> inputs) {
         Map<UUID,Map<String,Object>> products=new HashMap<>();
@@ -42,7 +42,7 @@ class AvailabilityPlanner {
                 } else {
                     if(line.lengthM()!=null)throw new PedidosError(400,"Vidrio utiliza ancho y alto en centimetros");
                     if((line.widthCm()==null)!=(line.heightCm()==null))throw new PedidosError(400,"Indica ancho y alto del vidrio");
-                    if(line.heightCm()!=null&&line.heightCm().compareTo(decimal(p.get("full_height_cm")))!=0)throw new PedidosError(400,"El vidrio solo se corta por ancho: el alto debe coincidir con la plancha completa");
+                    if(line.heightCm()!=null&&line.heightCm().compareTo(decimal(p.get("full_height_cm")))>0)throw new PedidosError(400,"El alto solicitado no puede superar la plancha completa");
                     extent=line.widthCm()==null?full:line.widthCm();
                 }
                 if(extent.add(waste).compareTo(full)>0)throw new PedidosError(400,"Medida y merma superan la unidad completa");
@@ -50,10 +50,11 @@ class AvailabilityPlanner {
                 if(Boolean.TRUE.equals(p.get("active"))) {
                     BigDecimal required=extent.add(waste);
                     for(int i=0;i<qty.intValueExact();i++) {
-                        var best=pool.stream().filter(x->x.remaining.compareTo(required)>=0)
-                            .min(Comparator.<StockPiece,Boolean>comparing(x->x.remaining.compareTo(x.full)==0).thenComparing(x->x.remaining).thenComparing(x->x.id)).orElse(null);
+                        var targetHeight=line.heightCm()==null?decimal(p.get("full_height_cm")):line.heightCm();
+                        var best=pool.stream().filter(x->x.remaining.compareTo(required)>=0 && (aluminum||x.height.compareTo(targetHeight)==0))
+                            .min(Comparator.<StockPiece,Boolean>comparing(x->x.remaining.compareTo(x.full)==0 && (aluminum||x.height.compareTo(decimal(p.get("full_height_cm")))==0)).thenComparing(x->x.remaining).thenComparing(x->x.id)).orElse(null);
                         if(best==null)break;
-                        suggestions.add(map("pieceId",best.id,"sourceExtent",best.remaining,"useExtent",extent,"wasteExtent",waste,"sourceType",best.remaining.compareTo(full)<0?"RETAZO":"COMPLETO","location",best.location));
+                        suggestions.add(map("pieceId",best.id,"sourceExtent",best.remaining,"useExtent",extent,"wasteExtent",waste,"sourceType",best.remaining.compareTo(full)<0||(!aluminum&&best.height.compareTo(decimal(p.get("full_height_cm")))<0)?"RETAZO":"COMPLETO","location",best.location));
                         allocations.add(new Allocation(position,line.productId(),best.id,extent,waste,BigDecimal.ONE));
                         best.remaining=best.remaining.subtract(required);reserved=reserved.add(BigDecimal.ONE);
                     }

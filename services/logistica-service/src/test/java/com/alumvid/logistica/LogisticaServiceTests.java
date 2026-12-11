@@ -39,13 +39,14 @@ class LogisticaServiceTests {
     private final CommercialOrderBridge bridge = mock(CommercialOrderBridge.class);
     private final PedidosClient pedidos = mock(PedidosClient.class);
     private final AuthClient auth = mock(AuthClient.class);
+    private final SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
     private LogisticaServiceImpl service;
 
     private final Chofer chofer = Chofer.builder().id(UUID.randomUUID()).nombre("Chofer Uno").email("c1@test").estadoDisponibilidad(EstadoChofer.DISPONIBLE).build();
 
     @BeforeEach
     void setUp() {
-        service = new LogisticaServiceImpl(choferes, destinos, despachos, rutas, mock(SimpMessagingTemplate.class),
+        service = new LogisticaServiceImpl(choferes, destinos, despachos, rutas, messaging,
                 mock(GoogleRoutesService.class), mock(JdbcTemplate.class), bridge, pedidos, auth, new ObjectMapper(), new com.alumvid.logistica.service.WarehouseReturn(mock(JdbcTemplate.class),false), new com.alumvid.logistica.service.FleetCheck(false,"http://127.0.0.1:1"));
         var admin = new AuthClient.Identity(UUID.randomUUID(), "ADMIN", "Admin", Set.of("ADMINISTRADOR"), false, true, false,Set.of("ROUTE_CREATE","ROUTE_READ_ALL","ROUTE_UPDATE"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(admin, "Bearer test", List.of()));
@@ -106,6 +107,23 @@ class LogisticaServiceTests {
         var e = assertThrows(ResponseStatusException.class, () -> service.crearRuta(new CrearRutaSimpleRequest("R-2", chofer.getId(), null, null)));
         assertEquals(HttpStatus.CONFLICT, e.getStatusCode());
         assertTrue(e.getReason().contains("está en ruta"));
+    }
+
+    @Test void routeIsPublishedOnlyAfterCommitAndBrokerFailureDoesNotLoseIt() {
+        choferActivo();
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            var route = service.crearRuta(new CrearRutaSimpleRequest("R-COMMIT", chofer.getId(), null, null));
+            assertEquals(EstadoRuta.PENDIENTE, route.getEstado());
+            verifyNoInteractions(messaging);
+            doThrow(new RuntimeException("broker unavailable")).when(messaging).convertAndSend(anyString(),any(Object.class));
+            for (var sync : org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()) {
+                assertDoesNotThrow(sync::afterCommit);
+            }
+            verify(messaging).convertAndSend(eq("/topic/tablero-actualizaciones"),any(Object.class));
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

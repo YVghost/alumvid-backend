@@ -53,6 +53,8 @@ jobs:
                   raise SystemExit('Invalid deployable module: '+str(module))
               services.append(name.removesuffix('-service'))
               images.append(name)
+          services.append('fcm-egress-proxy')
+          images.append('fcm-egress-proxy')
           services.append('admin-web')
           images.append('admin-web')
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
@@ -94,6 +96,7 @@ jobs:
           image="$SERVICE-service"
           context="services/$image"
           target=""
+          if [[ "$SERVICE" == fcm-egress-proxy ]]; then image=fcm-egress-proxy; context=infra/fcm-egress; fi
           if [[ "$SERVICE" == admin-web ]]; then image=admin-web; context=alumvid_admin_web; target=production; fi
           tags="ghcr.io/$repo/$image:sha-$GITHUB_SHA"
           if [[ -n "$VERSION" ]]; then

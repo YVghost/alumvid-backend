@@ -76,7 +76,16 @@ class PedidosService {
         }
         return get(id);
     }
-    public Map<String,Object> get(UUID id) {return map("canCancel",canCancel(id,order(id,false).get("state").toString()),"order",order(id,false),"lines",lines(id),"allocations",db.queryForList("SELECT a.*,p.location FROM pedidos.allocation a LEFT JOIN retazos.piece p ON p.id=a.piece_id WHERE a.order_id=? ORDER BY a.created_at,a.id",id),"reservations",db.queryForList("SELECT * FROM inventario.stock_reservation WHERE order_id=? ORDER BY created_at,id",id),"fulfillments",db.queryForList("SELECT f.*,p.length_m,p.width_cm,p.height_cm,p.location AS current_location FROM pedidos.fulfillment_item f LEFT JOIN retazos.piece p ON p.id=f.piece_id WHERE f.order_id=? ORDER BY f.created_at,f.id",id),"shipments",db.queryForList("SELECT id,state,driver_id,route_id,dispatch_id,receiver_name,reason,created_by_name,created_at,delivered_at,returned_at FROM pedidos.commercial_shipment WHERE order_id=? ORDER BY created_at,id",id),"events",events(id));}
+    public Map<String,Object> get(UUID id) {return map("canCancel",canCancel(id,order(id,false).get("state").toString()),"order",order(id,false),"lines",lines(id),"allocations",db.queryForList("SELECT a.*,p.location FROM pedidos.allocation a LEFT JOIN retazos.piece p ON p.id=a.piece_id WHERE a.order_id=? ORDER BY a.created_at,a.id",id),"reservations",db.queryForList("SELECT * FROM inventario.stock_reservation WHERE order_id=? ORDER BY created_at,id",id),"fulfillments",db.queryForList("SELECT f.*,p.length_m,p.width_cm,p.height_cm,p.location AS current_location FROM pedidos.fulfillment_item f LEFT JOIN retazos.piece p ON p.id=f.piece_id WHERE f.order_id=? ORDER BY f.created_at,f.id",id),"shipments",shipmentViews(id),"events",events(id));}
+    private List<Map<String,Object>> shipmentViews(UUID order) {
+        // Read-only tracking projection; Logistics remains the owner of route transitions.
+        boolean logistics=Boolean.TRUE.equals(db.queryForObject("SELECT to_regclass('logistica.rutas') IS NOT NULL",Boolean.class));
+        return db.queryForList("SELECT s.id,s.state,s.driver_id,s.route_id,s.dispatch_id,s.receiver_name,s.reason,s.created_by_name,s.created_at,s.delivered_at,s.returned_at,"
+            +"(SELECT coalesce(sum(i.quantity),0) FROM pedidos.shipment_item i WHERE i.shipment_id=s.id) AS shipment_quantity,"
+            +(logistics?"r.codigo_ruta AS route_code,r.estado AS route_state":"NULL::text AS route_code,NULL::text AS route_state")
+            +" FROM pedidos.commercial_shipment s"+(logistics?" LEFT JOIN logistica.rutas r ON r.id=s.route_id":"")
+            +" WHERE s.order_id=? ORDER BY s.created_at,s.id",order);
+    }
     private boolean canCancel(UUID id,String state) {
         if(terminal(state)||"EN_REPARTO".equals(state))return false;
         return db.queryForObject("SELECT NOT EXISTS(SELECT 1 FROM pedidos.fulfillment_item WHERE order_id=? AND dispatched_quantity>0) AND NOT EXISTS(SELECT 1 FROM pedidos.commercial_shipment WHERE order_id=? AND state IN ('EN_REPARTO','RETORNO_PENDIENTE'))",Boolean.class,id,id);

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "aluminio.png",
+    "title": "File:Glasscheibenmontageprofil Alu.jpg",
+    "author": "HTL-Mödchen23",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Glasscheibenmontageprofil_Alu.jpg",
+    "sha256": "b4da430a1867d3d143dfae70f6a981acc0a0d7637385e56c187c2b9e9547a2a0",
+    "note": "Foto general de muestra; no corresponde al SKU real. Redimensionada y convertida a PNG."
+  },
+  {
+    "file": "vidrio.png",
+    "title": "File:Green color of float glass.jpg",
+    "author": "Alexander Flügel",
+    "license": "Public domain",
+    "licenseUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Green_color_of_float_glass.jpg",
+    "sha256": "672fc71954f3c941ae9c1799c51853b5ddc9b98cbcfd415161765be15370222b",
+    "note": "Foto general de muestra; no corresponde al SKU real. Redimensionada y convertida a PNG."
+  },
+  {
+    "file": "accesorios.png",
+    "title": "File:Screw in wood.jpg",
+    "author": "Photos8",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Screw_in_wood.jpg",
+    "sha256": "5a1b969730ec3c3accffc54513ba5b8baf22301323413cd31298f3b44d8af27a",
+    "note": "Foto general de muestra; no corresponde al SKU real. Redimensionada y convertida a PNG."
+  }
+]

@@ -1,8 +1,9 @@
-# AlumVid V2: entrega local para pruebas
+# AlumVid V2: entrega y despliegue
 
-Estado: cambios locales en feat/alumvid-v2-improvements. No se desplego en la VPS,
-no se publicaron imagenes y no se hizo push. Se conservaron los cambios y las
-eliminaciones de documentacion del usuario. No se vaciaron datos de produccion.
+Estado al 10 de diciembre de 2026 (Ecuador): publicado y desplegado en Coolify desde
+feat/alumvid-v2-improvements, commit bc777d436bdc6081567b56a55fded7de722cee6f.
+Se conservaron los cambios y las eliminaciones de documentacion del usuario.
+No se vaciaron datos de produccion ni se hizo merge a main.
 
 ## Servicios
 
@@ -105,8 +106,10 @@ No contienen usuarios, contrasenas ni la cuenta de servicio del servidor.
    otros contenedores antes de publicar las imagenes y desplegar.
 8. Cerrar el egreso temporal al terminar las pruebas autorizadas.
 
-Las pruebas de campo, el envio real FCM, el consumo en la VPS y el despliegue siguen
-pendientes deliberadamente. No se presentan como comprobados por compilar una APK.
+El despliegue y las consultas HTTPS se verificaron en la VPS. Las pruebas de campo
+y el envio real FCM siguen pendientes; FCM_ENABLED permanece false en produccion.
+La bandeja interna esta activa. No se presentan pruebas de telefono como comprobadas
+por compilar una APK.
 No se implementan pagos/facturacion tributaria ni ahorro monetario sin definicion.
 
 ## Verificacion automatica
@@ -122,3 +125,28 @@ Los registros de compilacion y hashes de APK quedan locales en .cache y entrega-
 La campana compartida muestra avisos sin leer, refresca la bandeja y presenta un
 aviso dentro de la app al recibir push en primer plano. Tocar un push abre la
 bandeja despues de autenticar; su recepcion real se comprobara en telefono.
+
+## Verificacion del despliegue del 10 de diciembre de 2026
+
+- GitHub Actions 48690465830 completo: 14 imagenes publicadas y verificadas con
+  IMAGE_TAG=sha-bc777d436bdc6081567b56a55fded7de722cee6f. El fallo temporal
+  HTTP 429 de Maven Central se resolvio reintentando Proveedores.
+- Coolify: oeep4zvfqrwsusezkh6atcxr, estado finished. Quince contenedores
+  saludables, sin reinicios. Actualizaciones automaticas de este recurso pausadas;
+  la publicacion de imagenes no provoca despliegues no verificados.
+- Web, API health y service worker Firebase: HTTP 200 desde la VPS.
+- Login, consultas de los seis modulos nuevos, maestros, plano, retazos, logistica,
+  dashboards nuevos y ruta compatible: HTTP 200. Exportaciones XLSX y PDF validas.
+  Compras, Notificaciones y Reportes sin sesion: HTTP 401.
+- Cuatro usuarios conservados, incluidos hashes de contrasena, roles y estado.
+  1382 productos, 12140 piezas, 10 espacios y 0 pedidos conservados; saldo agregado
+  exactamente igual al previo. Mismo volumen PostgreSQL/PostGIS.
+- Respaldo pg_dump validado y comprobaciones privadas conservados exclusivamente
+  en /root/alumvid-v2-deploy-20261210 en la VPS.
+- RAM disponible aproximada tras el arranque: 3.6 GiB; sin consumo relevante de swap.
+  Asset Management conserva sus tres contenedores saludables.
+- No se abrio test-egress ni se activo FCM. Logistica conserva su egreso anterior;
+  Coolify incorpora su red de recurso. No se afirma aislamiento total de Internet.
+- La APK centralizada ya generada apunta a https://api.mateovghost.com y queda en
+  entrega-pruebas/AlumVid-centralizado-release.apk (version 1.2.0-qa.1, 20261213).
+  Instalacion y recepcion push/GPS en un telefono real pendientes.

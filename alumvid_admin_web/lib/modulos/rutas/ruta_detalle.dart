@@ -25,6 +25,7 @@ class RutaDetalle extends StatefulWidget {
 
 class _RutaDetalleState extends State<RutaDetalle> {
   Map<String, dynamic>? _r;
+  Map<String, dynamic>? _vehiculo;
   String? _error;
   bool _ocupado = false;
 
@@ -37,9 +38,17 @@ class _RutaDetalleState extends State<RutaDetalle> {
   Future<void> _cargar() async {
     try {
       final r = await Api.ruta(widget.rutaId);
+      Map<String, dynamic>? vehicle;
+      try {
+        vehicle = Map<String, dynamic>.from(
+          await Api.get('/api/flota/routes/${widget.rutaId}/vehicle'),
+        );
+      } catch (_) {}
+
       if (mounted) {
         setState(() {
           _r = r;
+          _vehiculo = vehicle;
           _error = null;
         });
       }
@@ -79,6 +88,19 @@ class _RutaDetalleState extends State<RutaDetalle> {
     await _accion(
       () => Api.asignarChofer(widget.rutaId, '${c['id']}'),
       'Chofer ${c['nombre']} asignado',
+    );
+  }
+
+  Future<void> _asignarVehiculo() async {
+    final vehicle = await seleccionarVehiculoDisponible(context);
+    if (vehicle == null || !mounted) return;
+    final command = Api.nuevoId();
+    await _accion(
+      () => Api.post('/api/flota/vehicles/${vehicle['id']}/assign', {
+        'requestId': command,
+        'routeId': widget.rutaId,
+      }),
+      'Vehiculo asignado a la ruta',
     );
   }
 
@@ -424,7 +446,16 @@ class _RutaDetalleState extends State<RutaDetalle> {
       appBar: AppBar(
         title: Text(tituloRuta(_r!)),
         actions: [
-            IconButton(tooltip:'Historial GPS',icon:const Icon(Icons.history),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GpsHistorial(rutaId:widget.rutaId)))),
+          IconButton(
+            tooltip: 'Historial GPS',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GpsHistorial(rutaId: widget.rutaId),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _cargar,
@@ -522,7 +553,7 @@ class _RutaDetalleState extends State<RutaDetalle> {
       );
     }
     if (widget.permisos.planificaRutas &&
-        (_estado == 'EN_CURSO' || _r?['returnPending']==true) &&
+        (_estado == 'EN_CURSO' || _r?['returnPending'] == true) &&
         paradas.isNotEmpty &&
         paradas.every(
           (p) => {'ENTREGADO', 'CANCELADA'}.contains(p['estado']),
@@ -636,6 +667,18 @@ class _RutaDetalleState extends State<RutaDetalle> {
               ),
             const Divider(height: 24),
             DatoFila('Código', aTexto(r['codigoRuta'])),
+            DatoFila(
+              'Vehiculo',
+              _vehiculo == null
+                  ? 'Sin asignar'
+                  : '${_vehiculo!['plate']} - ${_vehiculo!['model']}',
+            ),
+            if (_pendiente && _vehiculo == null && widget.permisos.creaRutas)
+              TextButton.icon(
+                onPressed: _ocupado ? null : _asignarVehiculo,
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Asignar vehiculo disponible'),
+              ),
             DatoFila('Creada', fmtFecha(aFecha(r['fechaCreacion']))),
             if (r['fechaInicio'] != null)
               DatoFila('Iniciada', fmtFecha(aFecha(r['fechaInicio']))),

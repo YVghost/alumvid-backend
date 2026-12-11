@@ -1,4 +1,3 @@
-import 'package:alumvid_admin_web/shared/adaptable.dart';
 import 'package:alumvid_admin_web/shared/tema.dart';
 import 'dart:convert';
 
@@ -72,6 +71,27 @@ http.Response _json(Object body) => http.Response.bytes(
 /// Backend simulado: datos reales para inventario/retazos, vacío para el resto.
 final _backend = MockClient((req) async {
   final p = req.url.path;
+  if (p == '/api/inventario/masters') {
+    return _json({
+      'items': [
+        {
+          ..._producto,
+          'sku': _producto['code'],
+          'variants': 1,
+          'has_photo': false,
+        },
+      ],
+      'total': 1,
+    });
+  }
+  if (p == '/api/inventario/masters/p-vid') {
+    return _json({
+      ..._producto,
+      'sku': _producto['code'],
+      'variants': [_producto],
+    });
+  }
+  if (p == '/api/products/p-vid') return _json(_producto);
   if (p == '/api/products') {
     return _json({
       'items': [_producto],
@@ -206,12 +226,17 @@ void main() {
             tester.state<ScrollableState>(nav).position.jumpTo(0);
             await tester.pump();
             final target = find.byKey(ValueKey('nav-$modulo'));
-            final position=tester.state<ScrollableState>(nav).position;
-            for(double offset=0;target.evaluate().isEmpty && offset<=position.maxScrollExtent+80;offset+=80){
-              position.jumpTo(offset.clamp(0,position.maxScrollExtent));
+            final position = tester.state<ScrollableState>(nav).position;
+            for (
+              double offset = 0;
+              target.evaluate().isEmpty &&
+                  offset <= position.maxScrollExtent + 80;
+              offset += 80
+            ) {
+              position.jumpTo(offset.clamp(0, position.maxScrollExtent));
               await tester.pump();
             }
-            expect(target,findsOneWidget,reason:'Navigation item: $modulo');
+            expect(target, findsOneWidget, reason: 'Navigation item: $modulo');
             await tester.ensureVisible(target);
             await tester.pump();
             await tester.tap(target);
@@ -221,14 +246,14 @@ void main() {
 
           if (size.width >= 1440) {
             expect(
-              tester.getSize(find.byType(AnchoLegible).first).width,
+              tester.getSize(find.byType(InventarioModulo).first).width,
               greaterThan(1100),
               reason: 'Inventario aprovecha el area de escritorio',
             );
           }
           // Retazos dentro de inventario.
-          expect(find.text('Buscar retazos'), findsOneWidget);
-          await tester.tap(find.text('Buscar retazos'));
+          expect(find.text('Retazos y piezas'), findsOneWidget);
+          await tester.tap(find.text('Retazos y piezas'));
           await _esperar(tester);
           expect(find.textContaining('120 × 183 cm'), findsOneWidget);
           expect(tester.takeException(), isNull);
@@ -260,7 +285,13 @@ void main() {
             Future<void> ver(Finder f) => tester.scrollUntilVisible(
               f,
               150,
-              scrollable: find.byType(Scrollable).last,
+              scrollable: find
+                  .byWidgetPredicate(
+                    (w) =>
+                        w is Scrollable &&
+                        w.axisDirection == AxisDirection.down,
+                  )
+                  .last,
             );
             await ver(find.textContaining('PLANCHAS COMPLETAS (2)'));
             await ver(find.textContaining('244 × 183 cm  × 2'));
@@ -273,7 +304,13 @@ void main() {
             await tester.scrollUntilVisible(
               find.text('40 × 183 cm'),
               200,
-              scrollable: find.byType(Scrollable).last,
+              scrollable: find
+                  .byWidgetPredicate(
+                    (w) =>
+                        w is Scrollable &&
+                        w.axisDirection == AxisDirection.down,
+                  )
+                  .last,
             );
             await tester.tap(find.text('40 × 183 cm'));
             await _esperar(tester);

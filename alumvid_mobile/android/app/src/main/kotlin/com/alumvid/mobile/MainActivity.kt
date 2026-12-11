@@ -1,5 +1,8 @@
 package com.alumvid.mobile
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import android.app.Activity
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
@@ -11,6 +14,11 @@ class MainActivity : FlutterActivity() {
     private var report: ByteArray? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel("alumvid_operaciones", "Avisos operativos de AlumVid", NotificationManager.IMPORTANCE_HIGH)
+            channel.description = "Entregas, incidencias, recepciones, autorizaciones y stock bajo"
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.alumvid.mobile/reports")
             .setMethodCallHandler { call, result ->
                 if (call.method != "save") { result.notImplemented(); return@setMethodCallHandler }

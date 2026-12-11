@@ -130,7 +130,7 @@ class _KanbanViewState extends State<KanbanView> {
                     children: [
                       Expanded(
                         child: _buildColumn(
-                          'Pendientes',
+                          'Por salir de bodega',
                           pendientes,
                           AppTheme.statusPendiente,
                           Icons.schedule,
@@ -139,7 +139,7 @@ class _KanbanViewState extends State<KanbanView> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _buildColumn(
-                          'En Curso',
+                          'En reparto: falta confirmar',
                           enCurso,
                           AppTheme.statusEnCurso,
                           Icons.local_shipping,
@@ -148,7 +148,7 @@ class _KanbanViewState extends State<KanbanView> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _buildColumn(
-                          'Completadas',
+                          'Recorrido finalizado',
                           completadas,
                           AppTheme.statusCompletada,
                           Icons.verified,
@@ -174,7 +174,7 @@ class _KanbanViewState extends State<KanbanView> {
                         SizedBox(
                           width: 290,
                           child: _buildColumn(
-                            'Pendientes',
+                            'Por salir de bodega',
                             pendientes,
                             AppTheme.statusPendiente,
                             Icons.schedule,
@@ -184,7 +184,7 @@ class _KanbanViewState extends State<KanbanView> {
                         SizedBox(
                           width: 290,
                           child: _buildColumn(
-                            'En Curso',
+                            'En reparto: falta confirmar',
                             enCurso,
                             AppTheme.statusEnCurso,
                             Icons.local_shipping,
@@ -194,7 +194,7 @@ class _KanbanViewState extends State<KanbanView> {
                         SizedBox(
                           width: 290,
                           child: _buildColumn(
-                            'Completadas',
+                            'Recorrido finalizado',
                             completadas,
                             AppTheme.statusCompletada,
                             Icons.verified,

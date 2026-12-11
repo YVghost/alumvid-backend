@@ -1,0 +1,376 @@
+{
+  "notice": "Datos exclusivamente ficticios para pruebas. Las fotos son generales de muestra; no identifican una variante real.",
+  "spaces": [
+    {
+      "code": "V1",
+      "description": "Rack de vidrios - pared norte"
+    },
+    {
+      "code": "A1",
+      "description": "Estanteria de perfiles - pasillo central"
+    },
+    {
+      "code": "R1",
+      "description": "Zona de retazos clasificados"
+    },
+    {
+      "code": "E1",
+      "description": "Estanteria de accesorios - junto a mostrador"
+    },
+    {
+      "code": "D1",
+      "description": "Zona de despacho y retiro de clientes"
+    }
+  ],
+  "products": [
+    {
+      "code": "V01",
+      "name": "Vidrio claro 3 mm",
+      "category": "VIDRIO",
+      "photo": "vidrio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "VIDRIO",
+        "fullWidthCm": "183",
+        "fullHeightCm": "244"
+      },
+      "entries": [
+        {
+          "quantity": 8,
+          "widthCm": "183",
+          "heightCm": "244",
+          "location": "V1"
+        },
+        {
+          "quantity": 2,
+          "widthCm": "91.5",
+          "heightCm": "244",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "widthCm": "91.5",
+          "heightCm": "122",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "V02",
+      "name": "Vidrio claro 6 mm",
+      "category": "VIDRIO",
+      "photo": "vidrio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "VIDRIO",
+        "fullWidthCm": "183",
+        "fullHeightCm": "244"
+      },
+      "entries": [
+        {
+          "quantity": 6,
+          "widthCm": "183",
+          "heightCm": "244",
+          "location": "V1"
+        },
+        {
+          "quantity": 2,
+          "widthCm": "91.5",
+          "heightCm": "244",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "widthCm": "91.5",
+          "heightCm": "122",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "V03",
+      "name": "Vidrio bronce 4 mm",
+      "category": "VIDRIO",
+      "photo": "vidrio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "VIDRIO",
+        "fullWidthCm": "183",
+        "fullHeightCm": "244"
+      },
+      "entries": [
+        {
+          "quantity": 4,
+          "widthCm": "183",
+          "heightCm": "244",
+          "location": "V1"
+        },
+        {
+          "quantity": 2,
+          "widthCm": "91.5",
+          "heightCm": "244",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "widthCm": "91.5",
+          "heightCm": "122",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "V04",
+      "name": "Vidrio gris 6 mm",
+      "category": "VIDRIO",
+      "photo": "vidrio.png",
+      "minimum": 4,
+      "format": {
+        "kind": "VIDRIO",
+        "fullWidthCm": "183",
+        "fullHeightCm": "244"
+      },
+      "entries": [
+        {
+          "quantity": 2,
+          "widthCm": "183",
+          "heightCm": "244",
+          "location": "V1"
+        },
+        {
+          "quantity": 2,
+          "widthCm": "91.5",
+          "heightCm": "244",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "widthCm": "91.5",
+          "heightCm": "122",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "V05",
+      "name": "Vidrio esmerilado 4 mm",
+      "category": "VIDRIO",
+      "photo": "vidrio.png",
+      "minimum": 2,
+      "format": {
+        "kind": "VIDRIO",
+        "fullWidthCm": "183",
+        "fullHeightCm": "244"
+      },
+      "entries": [
+        {
+          "quantity": 5,
+          "widthCm": "183",
+          "heightCm": "244",
+          "location": "V1"
+        },
+        {
+          "quantity": 2,
+          "widthCm": "91.5",
+          "heightCm": "244",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "widthCm": "91.5",
+          "heightCm": "122",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "V06",
+      "name": "Espejo plateado 4 mm",
+      "category": "VIDRIO",
+      "photo": "vidrio.png",
+      "minimum": 2,
+      "format": {
+        "kind": "VIDRIO",
+        "fullWidthCm": "183",
+        "fullHeightCm": "244"
+      },
+      "entries": [
+        {
+          "quantity": 3,
+          "widthCm": "183",
+          "heightCm": "244",
+          "location": "V1"
+        },
+        {
+          "quantity": 2,
+          "widthCm": "91.5",
+          "heightCm": "244",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "widthCm": "91.5",
+          "heightCm": "122",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "A01",
+      "name": "Perfil U natural",
+      "category": "ALUMINIO",
+      "photo": "aluminio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "ALUMINIO",
+        "fullLengthM": "6.4"
+      },
+      "entries": [
+        {
+          "quantity": 8,
+          "lengthM": "6.4",
+          "location": "A1"
+        },
+        {
+          "quantity": 2,
+          "lengthM": "3.2",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "lengthM": "1.6",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "A02",
+      "name": "Perfil marco negro",
+      "category": "ALUMINIO",
+      "photo": "aluminio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "ALUMINIO",
+        "fullLengthM": "6.4"
+      },
+      "entries": [
+        {
+          "quantity": 6,
+          "lengthM": "6.4",
+          "location": "A1"
+        },
+        {
+          "quantity": 2,
+          "lengthM": "3.2",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "lengthM": "1.6",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "A03",
+      "name": "Perfil riel bronce",
+      "category": "ALUMINIO",
+      "photo": "aluminio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "ALUMINIO",
+        "fullLengthM": "6.4"
+      },
+      "entries": [
+        {
+          "quantity": 4,
+          "lengthM": "6.4",
+          "location": "A1"
+        },
+        {
+          "quantity": 2,
+          "lengthM": "3.2",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "lengthM": "1.6",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "A04",
+      "name": "Perfil angulo blanco",
+      "category": "ALUMINIO",
+      "photo": "aluminio.png",
+      "minimum": 3,
+      "format": {
+        "kind": "ALUMINIO",
+        "fullLengthM": "6.4"
+      },
+      "entries": [
+        {
+          "quantity": 1,
+          "lengthM": "6.4",
+          "location": "A1"
+        },
+        {
+          "quantity": 2,
+          "lengthM": "3.2",
+          "location": "R1"
+        },
+        {
+          "quantity": 1,
+          "lengthM": "1.6",
+          "location": "R1"
+        }
+      ]
+    },
+    {
+      "code": "E01",
+      "name": "Tornillo autorroscante",
+      "category": "ACCESORIOS",
+      "photo": "accesorios.png",
+      "minimum": 30,
+      "stock": 120,
+      "location": "E1"
+    },
+    {
+      "code": "E02",
+      "name": "Silicona transparente 300 ml",
+      "category": "ACCESORIOS",
+      "photo": "accesorios.png",
+      "minimum": 5,
+      "stock": 18,
+      "location": "E1"
+    },
+    {
+      "code": "E03",
+      "name": "Rueda para ventana corrediza",
+      "category": "ACCESORIOS",
+      "photo": "accesorios.png",
+      "minimum": 6,
+      "stock": 24,
+      "location": "E1"
+    },
+    {
+      "code": "E04",
+      "name": "Cierre para ventana",
+      "category": "ACCESORIOS",
+      "photo": "accesorios.png",
+      "minimum": 5,
+      "stock": 2,
+      "location": "E1"
+    },
+    {
+      "code": "E05",
+      "name": "Escuadra de ensamblaje",
+      "category": "ACCESORIOS",
+      "photo": "accesorios.png",
+      "minimum": 10,
+      "stock": 40,
+      "location": "E1"
+    }
+  ]
+}

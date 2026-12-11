@@ -63,155 +63,8 @@ class _ProveedoresModuloState extends State<ProveedoresModulo> {
   }
 
   Future<void> _edit([Map<String, dynamic>? before]) async {
-    final name = TextEditingController(text: '${before?['name'] ?? ''}'),
-        ruc = TextEditingController(text: '${before?['ruc'] ?? ''}'),
-        phone = TextEditingController(text: '${before?['phone'] ?? ''}'),
-        email = TextEditingController(text: '${before?['email'] ?? ''}'),
-        contact = TextEditingController(text: '${before?['contact'] ?? ''}'),
-        address = TextEditingController(text: '${before?['address'] ?? ''}');
-    final form = GlobalKey<FormState>();
-    bool active = before?['active'] != false, saving = false;
-    String? error;
-    final changed = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text(before == null ? 'Nuevo proveedor' : 'Editar proveedor'),
-          content: SizedBox(
-            width: 550,
-            child: SingleChildScrollView(
-              child: Form(
-                key: form,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          error!,
-                          style: TextStyle(
-                            color: Theme.of(c).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    TextFormField(
-                      controller: name,
-                      maxLength: 150,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre o razon social *',
-                      ),
-                      validator: (v) =>
-                          (v ?? '').trim().isEmpty ? 'Indica el nombre' : null,
-                    ),
-                    TextFormField(
-                      controller: ruc,
-                      maxLength: 13,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(labelText: 'RUC *'),
-                      validator: (v) => RegExp(r'^\d{13}$').hasMatch(v ?? '')
-                          ? null
-                          : 'Ingresa los 13 digitos del RUC',
-                    ),
-                    TextFormField(
-                      controller: phone,
-                      validator: validarTelefono,
-                      maxLength: 40,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Telefono fijo o movil',
-                        hintText: '02XXXXXXX / 09XXXXXXXX',
-                      ),
-                    ),
-                    TextFormField(
-                      controller: email,
-                      maxLength: 150,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Correo'),
-                      validator: (v) =>
-                          (v ?? '').isNotEmpty &&
-                              !RegExp(
-                                r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                              ).hasMatch(v!)
-                          ? 'Correo invalido'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: contact,
-                      maxLength: 150,
-                      decoration: const InputDecoration(
-                        labelText: 'Persona de contacto',
-                      ),
-                    ),
-                    TextFormField(
-                      controller: address,
-                      maxLength: 500,
-                      maxLines: 2,
-                      decoration: const InputDecoration(labelText: 'Direccion'),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Proveedor activo'),
-                      value: active,
-                      onChanged: saving ? null : (v) => set(() => active = v),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(c, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (!form.currentState!.validate()) return;
-                      set(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        final data = {
-                          'name': name.text.trim(),
-                          'ruc': ruc.text.trim(),
-                          'phone': phone.text.trim(),
-                          'email': email.text.trim(),
-                          'contact': contact.text.trim(),
-                          'address': address.text.trim(),
-                          'active': active,
-                        };
-                        if (before == null) {
-                          await Api.post('/api/proveedores/suppliers', data);
-                        } else {
-                          await Api.put(
-                            '/api/proveedores/suppliers/${before['id']}',
-                            data,
-                          );
-                        }
-                        if (c.mounted) Navigator.pop(c, true);
-                      } catch (e) {
-                        if (c.mounted) {
-                          set(() {
-                            saving = false;
-                            error = '$e';
-                          });
-                        }
-                      }
-                    },
-              child: Text(saving ? 'Guardando...' : 'Guardar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    for (final ctrl in [name, ruc, phone, email, contact, address]) {
-      ctrl.dispose();
-    }
-    if (changed == true && mounted) _load();
+    final result = await mostrarFormularioProveedor(context, before: before);
+    if (result != null && mounted) _load();
   }
 
   Future<void> _detail(Map<String, dynamic> supplier) async {
@@ -558,4 +411,164 @@ class _SupplierDetailState extends State<_SupplierDetail> {
       },
     ),
   );
+}
+
+Future<Map<String, dynamic>?> mostrarFormularioProveedor(
+  BuildContext context, {
+  Map<String, dynamic>? before,
+}) async {
+  final name = TextEditingController(text: '${before?['name'] ?? ''}'),
+      ruc = TextEditingController(text: '${before?['ruc'] ?? ''}'),
+      phone = TextEditingController(text: '${before?['phone'] ?? ''}'),
+      email = TextEditingController(text: '${before?['email'] ?? ''}'),
+      contact = TextEditingController(text: '${before?['contact'] ?? ''}'),
+      address = TextEditingController(text: '${before?['address'] ?? ''}');
+  final form = GlobalKey<FormState>();
+  bool active = before?['active'] != false, saving = false;
+  String? error;
+  final changed = await showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text(before == null ? 'Nuevo proveedor' : 'Editar proveedor'),
+        content: SizedBox(
+          width: 550,
+          child: SingleChildScrollView(
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        error!,
+                        style: TextStyle(color: Theme.of(c).colorScheme.error),
+                      ),
+                    ),
+                  TextFormField(
+                    controller: name,
+                    maxLength: 150,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre o razon social *',
+                    ),
+                    validator: (v) =>
+                        (v ?? '').trim().isEmpty ? 'Indica el nombre' : null,
+                  ),
+                  TextFormField(
+                    controller: ruc,
+                    maxLength: 13,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(labelText: 'RUC *'),
+                    validator: (v) => RegExp(r'^\d{13}$').hasMatch(v ?? '')
+                        ? null
+                        : 'Ingresa los 13 digitos del RUC',
+                  ),
+                  TextFormField(
+                    controller: phone,
+                    validator: validarTelefono,
+                    maxLength: 40,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Telefono fijo o movil',
+                      hintText: '02XXXXXXX / 09XXXXXXXX',
+                    ),
+                  ),
+                  TextFormField(
+                    controller: email,
+                    maxLength: 150,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Correo'),
+                    validator: (v) =>
+                        (v ?? '').isNotEmpty &&
+                            !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v!)
+                        ? 'Correo invalido'
+                        : null,
+                  ),
+                  TextFormField(
+                    controller: contact,
+                    maxLength: 150,
+                    decoration: const InputDecoration(
+                      labelText: 'Persona de contacto',
+                    ),
+                  ),
+                  TextFormField(
+                    controller: address,
+                    maxLength: 500,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Direccion'),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Proveedor activo'),
+                    value: active,
+                    onChanged: saving ? null : (v) => set(() => active = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: saving ? null : () => Navigator.pop(c),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: saving
+                ? null
+                : () async {
+                    if (!form.currentState!.validate()) return;
+                    set(() {
+                      saving = true;
+                      error = null;
+                    });
+                    try {
+                      final data = {
+                        'name': name.text.trim(),
+                        'ruc': ruc.text.trim(),
+                        'phone': phone.text.trim(),
+                        'email': email.text.trim(),
+                        'contact': contact.text.trim(),
+                        'address': address.text.trim(),
+                        'active': active,
+                      };
+                      dynamic result;
+                      if (before == null) {
+                        result = await Api.post(
+                          '/api/proveedores/suppliers',
+                          data,
+                        );
+                      } else {
+                        result = await Api.put(
+                          '/api/proveedores/suppliers/${before['id']}',
+                          data,
+                        );
+                      }
+                      if (c.mounted) {
+                        Navigator.pop(
+                          c,
+                          Map<String, dynamic>.from(result as Map),
+                        );
+                      }
+                    } catch (e) {
+                      if (c.mounted) {
+                        set(() {
+                          saving = false;
+                          error = '$e';
+                        });
+                      }
+                    }
+                  },
+            child: Text(saving ? 'Guardando...' : 'Guardar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  for (final ctrl in [name, ruc, phone, email, contact, address]) {
+    ctrl.dispose();
+  }
+  return changed;
 }

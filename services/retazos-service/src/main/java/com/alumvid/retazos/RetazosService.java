@@ -88,8 +88,8 @@ class RetazosService {
             measure=r.lengthM();
         } else {
             MaterialMath.positive(r.widthCm(),"Ancho");MaterialMath.positive(r.heightCm(),"Alto");
-            if(r.lengthM()!=null||r.widthCm().compareTo(f.fullWidthCm())>0||r.heightCm().compareTo(f.fullHeightCm())!=0)
-                throw new RetazosError(400,"El vidrio conserva el alto de la plancha completa; solo cambia su ancho");
+            if(r.lengthM()!=null||r.widthCm().compareTo(f.fullWidthCm())>0||r.heightCm().compareTo(f.fullHeightCm())>0)
+                throw new RetazosError(400,"El ancho y el alto del vidrio no pueden superar la plancha de referencia");
             measure=r.widthCm().multiply(r.heightCm());
         }
         BigDecimal batch=measure.multiply(BigDecimal.valueOf(r.quantity()));
@@ -126,7 +126,7 @@ class RetazosService {
     private boolean hasSuitableRemnant(RetazosRepository.Format f,BigDecimal extent,UUID excluded) {
         String column=f.kind().equals("ALUMINIO")?"length_m":"width_cm";
         BigDecimal full=f.kind().equals("ALUMINIO")?f.fullLengthM():f.fullWidthCm();
-        return repository.db().queryForObject("SELECT count(*) FROM retazos.piece WHERE product_id=? AND state='DISPONIBLE' AND id<>? AND NOT EXISTS(SELECT 1 FROM inventario.stock_reservation r WHERE r.piece_id=retazos.piece.id AND r.state='ACTIVA') AND "+column+">=? AND "+column+"<?",Long.class,f.productId(),excluded,extent,full)>0;
+        return repository.db().queryForObject("SELECT count(*) FROM retazos.piece WHERE product_id=? AND state='DISPONIBLE' AND id<>? AND NOT EXISTS(SELECT 1 FROM inventario.stock_reservation r WHERE r.piece_id=retazos.piece.id AND r.state='ACTIVA') AND "+column+">=? AND "+column+"<? AND (?::numeric IS NULL OR height_cm=?)",Long.class,f.productId(),excluded,extent,full,f.kind().equals("ALUMINIO")?null:f.fullHeightCm(),f.kind().equals("ALUMINIO")?null:f.fullHeightCm())>0;
     }
     @Transactional
     public Map<String,Object> discard(UUID productId,UUID pieceId,RetazosApi.ReasonInput r,AuthClient.Identity actor) {

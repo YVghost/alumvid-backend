@@ -34,8 +34,16 @@ conserva private.internal=true y no recibe esta red. No se abrio ninguna red en 
 Para pruebas se agregara -f compose.egress.test.yaml a los archivos utilizados.
 Despues se recrearan exclusivamente Notificaciones y Logistica con los archivos
 base, omitiendo este override (y compose.fcm.yaml si se quiere detener el emisor).
-Esto retira a los contenedores el acceso de salida. No requiere borrar volumenes.
+Esto retira exclusivamente la red temporal agregada. No requiere borrar volumenes.
+Logistica ya tiene egress en el Compose base y Coolify incorpora su red de recurso;
+omitir el override no garantiza bloquear todas las salidas a Internet.
 Cerrar el egreso detiene FCM y las consultas a las APIs externas de rutas; la bandeja
 interna y las operaciones locales siguen disponibles. El cierre forma parte de la
 misma sesion de pruebas/despliegue que se acuerde despues, no es una tarea automatica
 programada ni una modificacion realizada ahora en el servidor.
+
+## Despliegue del 10 de diciembre de 2026
+
+Se desplego el Compose base sin el override temporal; test-egress no existe entre
+las redes de los contenedores de AlumVid. FCM permanece desactivado. Se conserva
+el egreso preexistente de Logistica y la red de recurso administrada por Coolify.

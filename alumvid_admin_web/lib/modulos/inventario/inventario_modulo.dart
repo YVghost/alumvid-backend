@@ -1,3 +1,5 @@
+import '../catalogo/catalogo_modulo.dart';
+import '../compras/compras_modulo.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/producto.dart';
@@ -41,8 +43,8 @@ enum _Filtro { todos, stockBajo, porMedida, inactivos }
 /// Inventario: existencias por material, con el detalle de unidades y piezas.
 /// Con [conRetazos] incluye la pestaña "Buscar retazos" (buscador de piezas
 /// por medida en todos los vidrios y perfiles).
-class InventarioModulo extends StatefulWidget {
-  const InventarioModulo({
+class ExistenciasModulo extends StatefulWidget {
+  const ExistenciasModulo({
     super.key,
     required this.permisos,
     this.conRetazos = false,
@@ -51,10 +53,10 @@ class InventarioModulo extends StatefulWidget {
   final bool conRetazos;
 
   @override
-  State<InventarioModulo> createState() => _InventarioModuloState();
+  State<ExistenciasModulo> createState() => _ExistenciasModuloState();
 }
 
-class _InventarioModuloState extends State<InventarioModulo>
+class _ExistenciasModuloState extends State<ExistenciasModulo>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 2, vsync: this)
     ..addListener(() {
@@ -383,6 +385,56 @@ class ProductoCard extends StatelessWidget {
               StockBadge(p),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One inventory workspace for products, measured pieces and receiving history.
+class InventarioModulo extends StatelessWidget {
+  const InventarioModulo({
+    super.key,
+    required this.permisos,
+    this.conRetazos = true,
+  });
+  final Permisos permisos;
+  final bool conRetazos;
+  @override
+  Widget build(BuildContext context) {
+    final receiving =
+        permisos.usuario.can('PURCHASES_CREATE') ||
+        permisos.usuario.can('STOCK_RECEIVE');
+    return DefaultTabController(
+      length: receiving ? 3 : 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Inventario'),
+          bottom: TabBar(
+            isScrollable: true,
+            tabs: [
+              const Tab(
+                icon: Icon(Icons.inventory_2_outlined),
+                text: 'Productos',
+              ),
+              const Tab(
+                icon: Icon(Icons.content_cut_outlined),
+                text: 'Retazos y piezas',
+              ),
+              if (receiving)
+                const Tab(
+                  icon: Icon(Icons.move_to_inbox_outlined),
+                  text: 'Recepciones e historial',
+                ),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            CatalogoModulo(permisos: permisos),
+            PiezasModulo(permisos: permisos),
+            if (receiving) ComprasModulo(permisos: permisos),
+          ],
         ),
       ),
     );

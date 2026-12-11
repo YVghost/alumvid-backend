@@ -21,6 +21,7 @@ class RutasModulo extends StatefulWidget {
 class _RutasModuloState extends State<RutasModulo> {
   bool _cargando = true;
   String? _error;
+  String? _bandejaError;
   List<Map<String, dynamic>> _bandeja = [];
   List<Map<String, dynamic>> _rutas = [];
   final Set<String> _sel = {};
@@ -36,14 +37,27 @@ class _RutasModuloState extends State<RutasModulo> {
     setState(() {
       _cargando = _rutas.isEmpty && _bandeja.isEmpty;
       _error = null;
+      _bandejaError = null;
     });
     try {
-      final r = await Future.wait([Api.entregasPendientes(), Api.rutas()]);
+      final routes = await Api.rutas();
+      List<Map<String, dynamic>> deliveries = [];
+      if (widget.permisos.usuario.can('ORDERS_READ') ||
+          widget.permisos.usuario.can('ROUTE_READ_ALL')) {
+        try {
+          deliveries = await Api.entregasPendientes();
+        } catch (e) {
+          _bandejaError = limpiarError(e);
+          // A failure in pending orders must never hide existing assigned routes.
+        }
+      }
+      final r = [deliveries, routes];
       if (!mounted) return;
       setState(() {
         _bandeja = r[0];
         final propias =
-            widget.permisos.tiene('CHOFER') && !widget.permisos.bodega;
+            !widget.permisos.usuario.can('ROUTE_READ_ALL') &&
+            !widget.permisos.usuario.can('GPS_READ_ALL');
         _rutas =
             (propias
                   ? r[1]
@@ -273,6 +287,13 @@ class _RutasModuloState extends State<RutasModulo> {
   );
 
   Widget _bandejaVista() {
+    if (_bandejaError != null) {
+      return VistaError(
+        mensaje:
+            'No se pudo cargar la bandeja de pedidos: $_bandejaError. Tus rutas siguen disponibles en las otras pestanas.',
+        onReintentar: _cargar,
+      );
+    }
     return RefreshIndicator(
       onRefresh: _cargar,
       child: _bandeja.isEmpty

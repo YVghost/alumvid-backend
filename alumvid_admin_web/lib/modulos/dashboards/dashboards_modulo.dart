@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/user.dart';
@@ -37,7 +38,7 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
   late DateTimeRange _range;
   Map<String, dynamic>? _data;
   String? _error;
-  bool _loading = true, _exporting = false;
+  bool _loading = true, _exporting = false, _showAll = false;
   int _revision = 0;
   Timer? _timer;
   bool get _allowed => widget.user.isAdmin && widget.user.can('DASHBOARD_READ');
@@ -236,7 +237,8 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
     final body = Map<String, dynamic>.from(
       (sectionsData[_section] as Map?) ?? {},
     );
-    final metrics = (body['metrics'] as List?) ?? [];
+    final allMetrics = (body['metrics'] as List?) ?? [];
+    final metrics = _showAll ? allMetrics : allMetrics.take(4).toList();
     final charts = Map<String, dynamic>.from((body['charts'] as Map?) ?? {});
     return RefreshIndicator(
       onRefresh: _load,
@@ -294,178 +296,246 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
               ],
             ),
             const SizedBox(height: 20),
-            Wrap(
+            Text(
+              'Áreas del negocio',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Text(
+              'Elige qu? área quieres revisar. Los filtros se ajustan por separado.',
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: sections.entries
                   .map(
-                    (e) => ChoiceChip(
-                      label: Text(e.value),
-                      selected: _section == e.key,
-                      onSelected: (_) {
-                        setState(() {
-                          _section = e.key;
-                          _state = '';
-                          if (![
-                            'clientes',
-                            'pedidos',
-                            'logistica',
-                          ].contains(e.key)) {
-                            _client.clear();
-                          }
-                          if (e.key != 'logistica') {
-                            _driver = '';
-                          }
-                        });
-                        if (_data != null) _load();
-                      },
+                    (e) => SizedBox(
+                      width: 155,
+                      child: Card(
+                        color: _section == e.key
+                            ? color.primaryContainer
+                            : color.surfaceContainerLow,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            setState(() {
+                              _section = e.key;
+                              _showAll = false;
+                              _state = '';
+                              if (![
+                                'clientes',
+                                'pedidos',
+                                'logistica',
+                              ].contains(e.key)) {
+                                _client.clear();
+                              }
+                              if (e.key != 'logistica') {
+                                _driver = '';
+                              }
+                            });
+                            if (_data != null) _load();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  switch (e.key) {
+                                    'inventario' => Icons.inventory_2_outlined,
+                                    'retazos' => Icons.content_cut_outlined,
+                                    'clientes' => Icons.people_outline,
+                                    'proveedores' => Icons.storefront_outlined,
+                                    'pedidos' => Icons.receipt_long_outlined,
+                                    'logistica' =>
+                                      Icons.local_shipping_outlined,
+                                    _ => Icons.space_dashboard_outlined,
+                                  },
+                                  color: _section == e.key
+                                      ? color.primary
+                                      : color.onSurfaceVariant,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  e.value,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  _section == e.key
+                                      ? 'Viendo esta área'
+                                      : 'Ver indicadores',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   )
                   .toList(),
             ),
+            ),
             const SizedBox(height: 16),
             Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        for (final p in [
-                          'Hoy',
-                          'Semana',
-                          'Mes',
-                          'Personalizado',
-                        ])
-                          OutlinedButton(
-                            onPressed: _loading ? null : () => _period(p),
-                            child: Text(p),
-                          ),
-                        Text(
-                          '${_date(_range.start)} al ${_date(_range.end)} | Ecuador',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        _filter(
-                          'Categoria',
-                          _category,
-                          (_data?['categories'] as List?) ?? [],
-                          (v) => _category = v,
-                        ),
-                        _filter(
-                          'Proveedor',
-                          _supplier,
-                          (_data?['suppliers'] as List?) ?? [],
-                          (v) => _supplier = v,
-                        ),
-                        _filter(
-                          'Espacio',
-                          _space,
-                          (_data?['spaces'] as List?) ?? [],
-                          (v) => _space = v,
-                        ),
-                        SizedBox(
-                          width: 230,
-                          child: TextField(
-                            controller: _product,
-                            onSubmitted: (_) => _load(),
-                            decoration: const InputDecoration(
-                              labelText: 'Producto o codigo',
-                              border: OutlineInputBorder(),
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        if ([
-                          'clientes',
-                          'pedidos',
-                          'logistica',
-                        ].contains(_section))
-                          SizedBox(
-                            width: 210,
-                            child: TextField(
-                              controller: _client,
-                              onSubmitted: (_) => _load(),
-                              decoration: const InputDecoration(
-                                labelText: 'Nombre de cliente',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        if (_section == 'logistica')
-                          _filter(
-                            'Chofer',
-                            _driver,
-                            (_data?['drivers'] as List?) ?? [],
-                            (v) => _driver = v,
-                            ids: true,
-                          ),
-                        if (['pedidos', 'logistica'].contains(_section))
-                          _filter(
-                            'Estado',
-                            _state,
-                            (_section == 'logistica'
-                                    ? [
-                                        'PENDIENTE',
-                                        'EN_CURSO',
-                                        'COMPLETADA',
-                                        'CANCELADA',
-                                      ]
-                                    : [
-                                        'BORRADOR',
-                                        'PENDIENTE_MATERIAL',
-                                        'POR_PREPARAR',
-                                        'EN_PREPARACION',
-                                        'RESERVADO',
-                                        'PARCIAL',
-                                        'LISTO',
-                                        'EN_REPARTO',
-                                        'ENTREGADO',
-                                        'CANCELADO',
-                                        'VENCIDO',
-                                        'RETRASADO',
-                                      ])
-                                .map((v) => {'label': v})
-                                .toList(),
-                            (v) => _state = v,
-                          ),
-                        FilledButton(
-                          onPressed: _loading ? null : _load,
-                          child: const Text('Aplicar filtros'),
-                        ),
-                        TextButton(
-                          onPressed: _loading
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _category = _supplier = _space = _driver =
-                                        _state = '';
-                                    _product.clear();
-                                    _client.clear();
-                                  });
-                                  _load();
-                                },
-                          child: const Text('Limpiar'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Periodo para eventos e historicos. Existencias y estados activos reflejan la situacion actual. Los filtros de cliente y chofer se aplican a sus operaciones.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
+              child: ExpansionTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('Filtros y período'),
+                subtitle: Text(
+                  '${_date(_range.start)} al ${_date(_range.end)}',
                 ),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              for (final p in [
+                                'Hoy',
+                                'Semana',
+                                'Mes',
+                                'Personalizado',
+                              ])
+                                OutlinedButton(
+                                  onPressed: _loading ? null : () => _period(p),
+                                  child: Text(p),
+                                ),
+                              Text(
+                                '${_date(_range.start)} al ${_date(_range.end)} | Ecuador',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              _filter(
+                                'Categoria',
+                                _category,
+                                (_data?['categories'] as List?) ?? [],
+                                (v) => _category = v,
+                              ),
+                              _filter(
+                                'Proveedor',
+                                _supplier,
+                                (_data?['suppliers'] as List?) ?? [],
+                                (v) => _supplier = v,
+                              ),
+                              _filter(
+                                'Espacio',
+                                _space,
+                                (_data?['spaces'] as List?) ?? [],
+                                (v) => _space = v,
+                              ),
+                              SizedBox(
+                                width: 230,
+                                child: TextField(
+                                  controller: _product,
+                                  onSubmitted: (_) => _load(),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Producto o codigo',
+                                    border: OutlineInputBorder(),
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              if ([
+                                'clientes',
+                                'pedidos',
+                                'logistica',
+                              ].contains(_section))
+                                SizedBox(
+                                  width: 210,
+                                  child: TextField(
+                                    controller: _client,
+                                    onSubmitted: (_) => _load(),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Nombre de cliente',
+                                      border: OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                              if (_section == 'logistica')
+                                _filter(
+                                  'Chofer',
+                                  _driver,
+                                  (_data?['drivers'] as List?) ?? [],
+                                  (v) => _driver = v,
+                                  ids: true,
+                                ),
+                              if (['pedidos', 'logistica'].contains(_section))
+                                _filter(
+                                  'Estado',
+                                  _state,
+                                  (_section == 'logistica'
+                                          ? [
+                                              'PENDIENTE',
+                                              'EN_CURSO',
+                                              'COMPLETADA',
+                                              'CANCELADA',
+                                            ]
+                                          : [
+                                              'BORRADOR',
+                                              'PENDIENTE_MATERIAL',
+                                              'POR_PREPARAR',
+                                              'EN_PREPARACION',
+                                              'RESERVADO',
+                                              'PARCIAL',
+                                              'LISTO',
+                                              'EN_REPARTO',
+                                              'ENTREGADO',
+                                              'CANCELADO',
+                                              'VENCIDO',
+                                              'RETRASADO',
+                                            ])
+                                      .map((v) => {'label': v})
+                                      .toList(),
+                                  (v) => _state = v,
+                                ),
+                              FilledButton(
+                                onPressed: _loading ? null : _load,
+                                child: const Text('Aplicar filtros'),
+                              ),
+                              TextButton(
+                                onPressed: _loading
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          _category = _supplier = _space =
+                                              _driver = _state = '';
+                                          _product.clear();
+                                          _client.clear();
+                                        });
+                                        _load();
+                                      },
+                                child: const Text('Limpiar'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Periodo para eventos e historicos. Existencias y estados activos reflejan la situacion actual. Los filtros de cliente y chofer se aplican a sus operaciones.',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (_loading)
@@ -492,6 +562,13 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
                 ),
               ),
             if (!_loading && _data != null) ...[
+              const SizedBox(height: 18),
+              Text(
+                '${sections[_section]} · resumen',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, c) {
@@ -567,29 +644,40 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
                   return Wrap(
                     spacing: 16,
                     runSpacing: 16,
-                    children: charts.entries
-                        .map(
-                          (e) => SizedBox(
-                            width: (width - 16 * (columns - 1)) / columns,
-                            child: _chart(
-                              e.key,
-                              (e.value as List)
-                                  .map(
-                                    (r) => Map<String, dynamic>.from(r as Map),
-                                  )
-                                  .toList(),
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    children:
+                        (_showAll ? charts.entries : charts.entries.take(2))
+                            .map(
+                              (e) => SizedBox(
+                                width: (width - 16 * (columns - 1)) / columns,
+                                child: _chart(
+                                  e.key,
+                                  (e.value as List)
+                                      .map(
+                                        (r) =>
+                                            Map<String, dynamic>.from(r as Map),
+                                      )
+                                      .toList(),
+                                ),
+                              ),
+                            )
+                            .toList(),
                   );
                 },
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _showAll = !_showAll),
+                icon: Icon(_showAll ? Icons.unfold_less : Icons.unfold_more),
+                label: Text(
+                  _showAll
+                      ? 'Volver al resumen'
+                      : 'Ver todos los indicadores y gráficos',
+                ),
               ),
               const SizedBox(height: 20),
               Card(
                 child: ExpansionTile(
                   title: const Text('Como interpretar estos indicadores'),
-                  initiallyExpanded: true,
+                  initiallyExpanded: false,
                   children: [
                     for (final note in (body['notes'] as List?) ?? [])
                       ListTile(
@@ -627,7 +715,28 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            const SizedBox(height: 6),
+            Text(
+              title.toLowerCase().contains('estado')
+                  ? 'Distribución por estado · cantidades registradas'
+                  : 'Comparación por categoría · cada barra conserva su unidad',
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: 18),
+            if (title.toLowerCase().contains('estado') && maximum > 0)
+              Center(
+                child: SizedBox(
+                  width: 170,
+                  height: 170,
+                  child: CustomPaint(
+                    painter: _DonutPainter(
+                      rows
+                          .map((r) => (r['value'] as num?)?.toDouble() ?? 0)
+                          .toList(),
+                    ),
+                  ),
+                ),
+              ),
             if (rows.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
@@ -651,13 +760,15 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Flexible(child: Text(
-                          r.containsKey('used')
-                              ? 'Usado ${_value(r['used'])} | Merma ${_value(r['waste'])}'
-                              : _value(r['value']),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        )),
+                        Flexible(
+                          child: Text(
+                            r.containsKey('used')
+                                ? 'Usado ${_value(r['used'])} | Merma ${_value(r['waste'])}'
+                                : _value(r['value']),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ],
                     ),
                     if (r['value'] is num &&
@@ -671,7 +782,10 @@ class _DashboardsModuloState extends State<DashboardsModulo> {
                               ? ((r['value'] as num).toDouble() / maximum)
                                     .clamp(0, 1)
                               : 0,
-                          minHeight: 7,
+                          color:
+                              _chartColors[rows.indexOf(r) %
+                                  _chartColors.length],
+                          minHeight: 14,
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
@@ -888,4 +1002,44 @@ class _RecordsDialogState extends State<_RecordsDialog> {
       ),
     ],
   );
+}
+
+const _chartColors = [
+  Color(0xFF588E9B),
+  Color(0xFF8D81AC),
+  Color(0xFFD09E66),
+  Color(0xFF72A28B),
+  Color(0xFFBF7C8E),
+  Color(0xFF7A98C0),
+];
+
+class _DonutPainter extends CustomPainter {
+  _DonutPainter(this.values);
+  final List<double> values;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<double>(0, (a, b) => a + (b > 0 ? b : 0));
+    if (total <= 0) return;
+    final rect = Rect.fromLTWH(15, 15, size.width - 30, size.height - 30);
+    var start = -math.pi / 2;
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] <= 0) continue;
+      final sweep = values[i] / total * math.pi * 2;
+      canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = _chartColors[i % _chartColors.length]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 24,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
+      oldDelegate.values.toString() != values.toString();
 }

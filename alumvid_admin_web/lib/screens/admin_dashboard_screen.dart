@@ -100,12 +100,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return lat > -0.5 && lat < 0.2 && lon > -78.8 && lon < -78.2;
   }
 
-  String _filtroEstado = 'EN_CURSO';
+  String _filtroEstado = 'TODAS';
   bool _cargando = true;
-  DateTimeRange? _rangoFiltro = DateTimeRange(
-    start: DateTime.now(),
-    end: DateTime.now(),
-  );
+  DateTimeRange? _rangoFiltro;
 
   bool _estaEnRango(DateTime? dt, DateTimeRange? range) {
     if (range == null) return true;
@@ -245,8 +242,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (mounted) {
       setState(() => _cargando = false);
       _telemetriaPollingTimer?.cancel();
-      _telemetriaPollingTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-        if (mounted) _cargarTelemetriaActiva();
+      _telemetriaPollingTimer = Timer.periodic(const Duration(seconds: 3), (
+        timer,
+      ) {
+        if (mounted) {
+          _cargarTelemetriaActiva();
+          if (timer.tick % 4 == 0) _recargarDatosSilencioso();
+        }
       });
     }
   }
@@ -816,8 +818,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final entries = <(int, String, IconData, Color)>[
       (8, 'Dashboards', Icons.space_dashboard_outlined, AppColors.lavender),
       (6, 'Inventario', Icons.inventory_2_outlined, AppColors.sky),
-      (14, 'Catalogo', Icons.category_outlined, AppColors.lavender),
-      (12, 'Compras', Icons.shopping_cart_outlined, AppColors.mint),
       (13, 'Flota', Icons.local_shipping_outlined, AppColors.sky),
       (10, 'Ajustes', Icons.fact_check_outlined, AppColors.peach),
       (11, 'Notificaciones', Icons.notifications_outlined, AppColors.sky),

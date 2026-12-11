@@ -54,3 +54,6 @@ services:
         FIREBASE_MEASUREMENT_ID: ${FIREBASE_MEASUREMENT_ID:-}
         FIREBASE_VAPID_PUBLIC_KEY: ${FIREBASE_VAPID_PUBLIC_KEY:-}
       target: production
+  fcm-egress-proxy:
+    build:
+      context: ./infra/fcm-egress

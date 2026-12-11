@@ -1,3 +1,4 @@
+import '../compras/compras_modulo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -104,12 +105,25 @@ class _ProductoDetalleState extends State<ProductoDetalle> {
   // ------------------------------------------------------------------ acciones
 
   Future<void> _recepcion() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ComprasModulo(
+          permisos: perm,
+          abrirRegistro: perm.usuario.can('PURCHASES_CREATE'),
+        ),
+      ),
+    );
+    if (mounted) _cargar();
+  }
+
+  Future<void> _registrarRetazo() async {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _RecepcionSheet(producto: _p, resumen: _resumen),
     );
-    if (ok == true) _cargar();
+    if (ok == true && mounted) _cargar();
   }
 
   Future<void> _conteo() async {
@@ -236,6 +250,12 @@ class _ProductoDetalleState extends State<ProductoDetalle> {
           onPressed: _recepcion,
           icon: const Icon(Icons.add_box_outlined),
           label: const Text('Recepción de compra'),
+        ),
+      if (perm.usuario.can('STOCK_RECEIVE') && _p.piecesManaged && _p.active)
+        OutlinedButton.icon(
+          onPressed: _registrarRetazo,
+          icon: const Icon(Icons.content_cut_outlined),
+          label: const Text('Registrar retazo medido'),
         ),
       if (perm.ajustaInventario && !_p.piecesManaged && _p.active)
         OutlinedButton.icon(
@@ -780,8 +800,11 @@ class _RecepcionSheetState extends State<_RecepcionSheet> {
     return aNum(r['kind'] == 'VIDRIO' ? r['fullWidthCm'] : r['fullLengthM']);
   }
 
+  late final _alto = TextEditingController(
+    text: fmtNum(aNum(widget.resumen?['fullHeightCm'])),
+  );
   final _referencia = TextEditingController();
-  final _motivo = TextEditingController(text: 'Compra a proveedor');
+  final _motivo = TextEditingController(text: 'Ingreso de retazos verificados');
   late final Future<List<Map<String, dynamic>>> _espacios = Api.espacios();
   String? _ubicacion;
   bool _enviando = false;
@@ -790,7 +813,7 @@ class _RecepcionSheetState extends State<_RecepcionSheet> {
 
   @override
   void dispose() {
-    for (final c in [_cantidad, _medida, _referencia, _motivo]) {
+    for (final c in [_cantidad, _medida, _alto, _referencia, _motivo]) {
       c.dispose();
     }
     super.dispose();
@@ -813,7 +836,9 @@ class _RecepcionSheetState extends State<_RecepcionSheet> {
           cantidad: n.toInt(),
           largoM: _vidrio ? null : m,
           anchoCm: _vidrio ? m : null,
-          altoCm: _vidrio ? aNumONulo(widget.resumen?['fullHeightCm']) : null,
+          altoCm: _vidrio
+              ? double.parse(_alto.text.replaceAll(',', '.'))
+              : null,
           ubicacion: _ubicacion ?? '',
           motivo: motivo,
         );
@@ -903,10 +928,10 @@ class _RecepcionSheetState extends State<_RecepcionSheet> {
                   ),
                   decoration: InputDecoration(
                     labelText: _vidrio
-                        ? 'Ancho de cada plancha (cm)'
+                        ? 'Ancho de cada pieza (cm)'
                         : 'Largo de cada perfil (m)',
                     helperText: _vidrio
-                        ? 'Alto fijo ${fmtNum(aNum(widget.resumen?['fullHeightCm']))} cm. Unidad completa: ${fmtNum(aNum(widget.resumen?['fullWidthCm']))} cm'
+                        ? 'Plancha de referencia: ${fmtNum(aNum(widget.resumen?['fullWidthCm']))} ? ${fmtNum(aNum(widget.resumen?['fullHeightCm']))} cm'
                         : 'Perfil completo: ${fmtNum(aNum(widget.resumen?['fullLengthM']))} m',
                   ),
                   validator: (v) =>
@@ -914,6 +939,26 @@ class _RecepcionSheetState extends State<_RecepcionSheet> {
                           0
                       ? 'Indica la medida'
                       : null,
+                ),
+              ],
+              if (_vidrio) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _alto,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Alto de cada pieza (cm)',
+                  ),
+                  validator: (v) {
+                    final value =
+                        double.tryParse((v ?? '').replaceAll(',', '.')) ?? 0;
+                    return value <= 0 ||
+                            value > aNum(widget.resumen?['fullHeightCm'])
+                        ? 'Indica un alto positivo dentro de la plancha de referencia'
+                        : null;
+                  },
                 ),
               ],
               const SizedBox(height: 12),

@@ -327,7 +327,8 @@ services:
       retries: 5
       start_period: 120s
   proveedores-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/proveedores-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/proveedores-service:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -340,7 +341,8 @@ services:
       DB_POOL_SIZE: '2'
       AUTH_URL: http://usuarios-service:8081
       INVENTARIO_URL: http://inventario-service:8082
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m
+        -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
     expose:
     - '8087'
     networks:
@@ -360,13 +362,19 @@ services:
     cap_drop:
     - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8087/actuator/health']
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8087/actuator/health
       interval: 30s
       timeout: 5s
       retries: 5
       start_period: 120s
   ajustes-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/ajustes-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/ajustes-service:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -381,7 +389,8 @@ services:
       INVENTARIO_URL: http://inventario-service:8082
       RETAZOS_URL: http://retazos-service:8084
       PROVEEDORES_URL: http://proveedores-service:8087
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m
+        -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
     expose:
     - '8089'
     networks:
@@ -401,13 +410,19 @@ services:
     cap_drop:
     - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8089/actuator/health']
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8089/actuator/health
       interval: 30s
       timeout: 5s
       retries: 5
       start_period: 120s
   notificaciones-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/notificaciones-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/notificaciones-service:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -422,7 +437,12 @@ services:
       INVENTARIO_URL: http://inventario-service:8082
       RETAZOS_URL: http://retazos-service:8084
       PROVEEDORES_URL: http://proveedores-service:8087
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m
+        -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError -Dhttps.proxyHost=fcm-egress-proxy
+        -Dhttps.proxyPort=3128
+      FCM_ENABLED: ${FCM_ENABLED:-false}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-alumvid-967f7}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-adminsdk.json
     expose:
     - '8091'
     networks:
@@ -442,13 +462,23 @@ services:
     cap_drop:
     - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8091/actuator/health']
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8091/actuator/health
       interval: 30s
       timeout: 5s
       retries: 5
       start_period: 120s
+    volumes:
+    - firebase_credentials:/run/secrets:ro
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: '1'
   reportes-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/reportes-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/reportes-service:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -463,7 +493,8 @@ services:
       INVENTARIO_URL: http://inventario-service:8082
       RETAZOS_URL: http://retazos-service:8084
       PROVEEDORES_URL: http://proveedores-service:8087
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m
+        -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
     expose:
     - '8092'
     networks:
@@ -483,13 +514,19 @@ services:
     cap_drop:
     - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8092/actuator/health']
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8092/actuator/health
       interval: 30s
       timeout: 5s
       retries: 5
       start_period: 120s
   compras-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/compras-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/compras-service:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -504,7 +541,8 @@ services:
       INVENTARIO_URL: http://inventario-service:8082
       RETAZOS_URL: http://retazos-service:8084
       PROVEEDORES_URL: http://proveedores-service:8087
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m
+        -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
     expose:
     - '8088'
     networks:
@@ -524,13 +562,19 @@ services:
     cap_drop:
     - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8088/actuator/health']
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8088/actuator/health
       interval: 30s
       timeout: 5s
       retries: 5
       start_period: 120s
   flota-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/flota-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/flota-service:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -546,7 +590,8 @@ services:
       INVENTARIO_URL: http://inventario-service:8082
       RETAZOS_URL: http://retazos-service:8084
       PROVEEDORES_URL: http://proveedores-service:8087
-      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m
+        -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
     expose:
     - '8090'
     networks:
@@ -566,7 +611,12 @@ services:
     cap_drop:
     - ALL
     healthcheck:
-      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8090/actuator/health']
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1:8090/actuator/health
       interval: 30s
       timeout: 5s
       retries: 5
@@ -652,6 +702,33 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
+  fcm-egress-proxy:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/fcm-egress-proxy:${IMAGE_TAG:?Required
+      immutable IMAGE_TAG}
+    restart: unless-stopped
+    expose:
+    - '3128'
+    networks:
+    - private
+    - egress
+    read_only: true
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    mem_limit: 64m
+    pids_limit: 64
+    labels:
+      traefik.enable: 'false'
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import socket; socket.create_connection(('127.0.0.1',3128),2).close()
+      interval: 30s
+      timeout: 5s
+      retries: 3
 networks:
   private:
     internal: true
@@ -660,5 +737,5 @@ networks:
     external: true
     name: ${COOLIFY_NETWORK:-coolify}
 volumes:
-  # Managed by Compose/Coolify; keep this key and the Coolify resource stable.
   pg_data: {}
+  firebase_credentials: {}

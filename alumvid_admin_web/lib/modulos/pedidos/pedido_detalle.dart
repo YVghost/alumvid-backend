@@ -1,3 +1,4 @@
+import '../rutas/ruta_detalle.dart';
 import 'medir_sobrantes.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
@@ -417,6 +418,7 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
             const SizedBox(height: 12),
             _siguientePaso(o, estado),
             const SeccionTitulo('Productos'),
+            _resumenEntrega(),
             ..._lineas(),
             ..._materialAsignado(),
             ..._envios(),
@@ -609,6 +611,47 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
     );
   }
 
+  Widget _resumenEntrega() {
+    final fulfilled = _lista('fulfillments');
+    final delivered = _lista(
+      'lines',
+    ).fold<double>(0, (s, l) => s + aNum(l['delivered_quantity']));
+    final transit = fulfilled.fold<double>(
+      0,
+      (s, f) => s + aNum(f['dispatched_quantity']),
+    );
+    final pending = _porPreparar;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Seguimiento de la entrega',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text('Entregado al cliente: ${fmtNum(delivered)}'),
+            Text(
+              'Preparado en bodega, pendiente de retiro o despacho: ${fmtNum(_listoEnBodega)}',
+            ),
+            Text(
+              'Con el chofer: entrega o retorno pendiente: ${fmtNum(transit)}',
+            ),
+            Text('Todavía por preparar: ${fmtNum(pending)}'),
+            const SizedBox(height: 8),
+            Text(
+              _o['delivery_mode'] == 'RETIRO'
+                  ? 'Cada retiro registra únicamente la cantidad que recibe el cliente. El saldo sigue reservado hasta su vencimiento.'
+                  : 'Asignar a una ruta no confirma la entrega. El chofer debe registrar la recepción del cliente; los saldos pendientes conservan su seguimiento.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   List<Widget> _lineas() {
     return [
       for (final l in _lista('lines'))
@@ -709,18 +752,36 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
               ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),
                 title: Text(switch (e['state']) {
-                  'EN_REPARTO' => 'En ruta con el chofer',
+                  'EN_REPARTO' =>
+                    e['route_state'] == 'PENDIENTE'
+                        ? 'Ruta planificada: todavia no sale de bodega'
+                        : e['route_state'] == 'EN_CURSO'
+                        ? 'En camino: cliente aun no confirma recepcion'
+                        : 'Asignado al chofer: entrega sin confirmar',
                   'ENTREGADO' => 'Entregado',
                   'RETORNO_PENDIENTE' => 'No entregado: debe volver a bodega',
                   'DEVUELTO_BODEGA' => 'Devuelto a bodega',
                   _ => humanizar(aTexto(e['state'])),
                 }),
+                onTap:
+                    e['route_id'] != null &&
+                        (p.usuario.can('ROUTE_READ_ALL') ||
+                            p.usuario.can('ROUTE_OWN_READ'))
+                    ? () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RutaDetalle(
+                              rutaId: '${e['route_id']}',
+                              permisos: p,
+                            ),
+                          ),
+                        );
+                        if (mounted) _cargar();
+                      }
+                    : null,
                 subtitle: Text(
-                  fmtFecha(
-                    aFecha(
-                      e['delivered_at'] ?? e['returned_at'] ?? e['created_at'],
-                    ),
-                  ),
+                  '${fmtNum(aNum(e['shipment_quantity']))} unidades - ${e['route_code'] ?? 'Ruta asignada'}\n${fmtFecha(aFecha(e['delivered_at'] ?? e['returned_at'] ?? e['created_at']))}',
                   style: TextStyle(color: AppColors.textMuted),
                 ),
                 trailing: e['state'] == 'RETORNO_PENDIENTE' && p.bodega
