@@ -73,3 +73,16 @@ backups/
 
 # Signed mobile delivery artifacts remain local.
 /entrega-pruebas/*-release.apk
+
+# Local Firebase Android configuration
+/alumvid_mobile/android/app/google-services.json
+
+/config/firebase.web.local.json
+
+# Credenciales y documentos privados locales
+/docs/documentos-importantes/
+
+# Generated Firebase service worker contains environment-specific client settings.
+/alumvid_admin_web/web/firebase-messaging-sw.js
+
+/entrega-pruebas/*.apk

@@ -58,6 +58,8 @@ public class LogisticaSecurity {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(API + "/health", "/ws-logistica/**", "/ws-telemetria/**", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, API+"/telemetria/activa").hasAuthority("GPS_READ_ALL")
+                        .requestMatchers(HttpMethod.POST,API+"/gps/batch").hasAuthority("ROUTE_EXECUTE")
+                        .requestMatchers(HttpMethod.GET,API+"/gps/history").hasAnyAuthority("ROUTE_OWN_READ","GPS_READ_ALL","ROUTE_READ_ALL")
                         .requestMatchers(HttpMethod.POST,API+"/telemetria").hasAuthority("ROUTE_EXECUTE")
                         .requestMatchers(HttpMethod.POST,API+"/notificaciones/sesion-revocada").hasAuthority("USERS_MANAGE")
                         .requestMatchers(HttpMethod.GET,API+"/choferes",API+"/rutas",API+"/rutas/*",API+"/choferes/*/rutas",API+"/choferes/*/despachos-hoy").hasAnyAuthority("ROUTE_OWN_READ","ROUTE_READ_ALL","GPS_READ_ALL")

@@ -48,6 +48,8 @@ dependencies:
   # Modelos y API compartidos con el panel web del administrador (misma información).
   alumvid_admin_web:
     path: ../alumvid_admin_web
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

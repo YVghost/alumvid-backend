@@ -14,18 +14,26 @@ class UbicacionesService {
     static Map<String,Object> map(Object... v) {Map<String,Object> m=new LinkedHashMap<>();for(int i=0;i<v.length;i+=2)m.put(v[i].toString(),v[i+1]);return m;}
     private void permission(AuthClient.Identity a,boolean admin) {if(!a.can(admin?"LOCATIONS_MANAGE":"MATERIAL_MOVE"))throw new UbicacionesError(403,"Sin permiso para administrar espacios o trasladar material");}
     private void page(int page,int size) {if(page<0||size<1||size>100)throw new UbicacionesError(400,"Paginacion invalida");}
-    private Map<String,Object> space(UUID id,boolean lock) {return db.queryForList("SELECT * FROM ubicaciones.space WHERE id=?"+(lock?" FOR UPDATE":""),id).stream().findFirst().orElseThrow(()->new UbicacionesError(404,"Ubicacion no encontrada"));}
+    private Map<String,Object> space(UUID id,boolean lock) {return db.queryForList("SELECT * FROM ubicaciones.space WHERE id=? AND deleted_at IS NULL"+(lock?" FOR UPDATE":""),id).stream().findFirst().orElseThrow(()->new UbicacionesError(404,"Ubicacion no encontrada"));}
     private long occupied(UUID id) {var s=space(id,false);return db.queryForObject("SELECT (SELECT count(*) FROM ubicaciones.placement WHERE space_id=? AND quantity>0)+(SELECT count(*) FROM retazos.piece WHERE lower(location)=lower(?) AND state IN ('DISPONIBLE','PREPARADO') AND NOT EXISTS(SELECT 1 FROM pedidos.fulfillment_item f WHERE f.piece_id=retazos.piece.id AND f.dispatched_quantity>0))",Long.class,id,s.get("code"));}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
-    public Object spaces(String q,int page,int size) {page(page,size);if(q.length()>150)throw new UbicacionesError(400,"Filtro muy largo");String filter=q.toLowerCase(Locale.ROOT);var rows=db.queryForList("SELECT * FROM ubicaciones.space WHERE POSITION(? IN lower(code||' '||description))>0 ORDER BY code,id LIMIT ? OFFSET ?",filter,size,(long)page*size);for(var row:rows)row.put("occupiedItems",occupied((UUID)row.get("id")));return map("items",rows,"total",db.queryForObject("SELECT count(*) FROM ubicaciones.space WHERE POSITION(? IN lower(code||' '||description))>0",Long.class,filter),"page",page,"size",size);}
+    public Object spaces(String q,int page,int size) {page(page,size);if(q.length()>150)throw new UbicacionesError(400,"Filtro muy largo");String filter=q.toLowerCase(Locale.ROOT);var rows=db.queryForList("SELECT * FROM ubicaciones.space WHERE deleted_at IS NULL AND POSITION(? IN lower(code||' '||description))>0 ORDER BY code,id LIMIT ? OFFSET ?",filter,size,(long)page*size);for(var row:rows)row.put("occupiedItems",occupied((UUID)row.get("id")));return map("items",rows,"total",db.queryForObject("SELECT count(*) FROM ubicaciones.space WHERE deleted_at IS NULL AND POSITION(? IN lower(code||' '||description))>0",Long.class,filter),"page",page,"size",size);}
     @Transactional
     public Object save(UUID id,UbicacionesApi.Space r,AuthClient.Identity actor) {
         permission(actor,true);
         if(id==null) {id=UUID.randomUUID();db.update("INSERT INTO ubicaciones.space(id,code,description,active) VALUES (?,?,?,?)",id,r.code().trim(),r.description()==null?"":r.description().trim(),r.active());}
         else {
-            var before=space(id,true);if(!before.get("code").equals(r.code().trim()))throw new UbicacionesError(409,"El codigo fisico es estable; crea otra ubicacion y traslada el material");
+            var before=space(id,true);if(!before.get("code").equals(r.code().trim())){
+                if(occupied(id)>0||db.queryForObject("SELECT count(*) FROM retazos.piece WHERE lower(location)=lower(?) AND state IN ('DISPONIBLE','PREPARADO')",Long.class,before.get("code"))>0)throw new UbicacionesError(409,"Vacia el espacio antes de cambiar su codigo");
+                db.update("UPDATE inventario.product SET location=? WHERE lower(location)=lower(?)",r.code().trim(),before.get("code"));
+                db.update("UPDATE ubicaciones.space SET code=? WHERE id=?",r.code().trim(),id);
+            }
             if(!r.active()&&occupied(id)>0)throw new UbicacionesError(409,"La ubicacion contiene material; vaciala antes de desactivar");
             db.update("UPDATE ubicaciones.space SET description=?,active=? WHERE id=?",r.description()==null?"":r.description().trim(),r.active(),id);
+        }
+        if(r.capacityUnit()!=null){
+            String unit=r.capacityUnit().trim();if(unit.isEmpty()&&r.capacityValue()!=null||!unit.isEmpty()&&r.capacityValue()==null)throw new UbicacionesError(400,"Indica capacidad y unidad juntas o dejalas vacias");
+            db.update("UPDATE ubicaciones.space SET capacity_value=?,capacity_unit=? WHERE id=?",r.capacityValue(),unit.isEmpty()?null:unit,id);
         }
         audit(null,"UBICACION",actor,"Administracion del espacio",map("spaceId",id,"input",r));return space(id,false);
     }

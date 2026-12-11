@@ -1,0 +1,6 @@
+CREATE TABLE logistica.gps_observation(id UUID PRIMARY KEY,driver_id UUID NOT NULL,route_id UUID NOT NULL REFERENCES logistica.rutas(id),dispatch_id UUID NOT NULL REFERENCES logistica.despachos(id),observed_at TIMESTAMPTZ NOT NULL,received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,latitude DOUBLE PRECISION NOT NULL CHECK(latitude BETWEEN -90 AND 90),longitude DOUBLE PRECISION NOT NULL CHECK(longitude BETWEEN -180 AND 180),accuracy_m DOUBLE PRECISION NOT NULL CHECK(accuracy_m>0 AND accuracy_m<=100),speed_kmh DOUBLE PRECISION NOT NULL DEFAULT 0,heading DOUBLE PRECISION NOT NULL DEFAULT 0);
+CREATE INDEX gps_route_time_idx ON logistica.gps_observation(route_id,observed_at DESC);
+CREATE INDEX gps_driver_time_idx ON logistica.gps_observation(driver_id,observed_at DESC);
+CREATE TABLE logistica.delivery_receiver(dispatch_id UUID PRIMARY KEY REFERENCES logistica.despachos(id),name VARCHAR(150) NOT NULL,phone VARCHAR(40) NOT NULL DEFAULT '',identification VARCHAR(40) NOT NULL DEFAULT '',actor_id UUID NOT NULL,recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
+ALTER TABLE logistica.rutas ADD COLUMN return_pending BOOLEAN NOT NULL DEFAULT false,ADD COLUMN return_confirmed_at TIMESTAMP(6) WITHOUT TIME ZONE;

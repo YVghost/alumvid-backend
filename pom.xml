@@ -16,6 +16,12 @@
 		<module>services/pedidos-service</module>
         <module>services/ubicaciones-service</module>
 		<module>services/logistica-service</module>
+		<module>services/proveedores-service</module>
+		<module>services/ajustes-service</module>
+		<module>services/notificaciones-service</module>
+		<module>services/reportes-service</module>
+		<module>services/compras-service</module>
+		<module>services/flota-service</module>
 		<module>services/gateway-service</module>
 	</modules>
 

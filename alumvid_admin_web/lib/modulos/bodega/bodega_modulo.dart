@@ -1,3 +1,4 @@
+import 'plano_bodega.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/producto.dart';
@@ -21,7 +22,7 @@ class BodegaModulo extends StatelessWidget {
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Bodega'),
@@ -31,6 +32,7 @@ class BodegaModulo extends StatelessWidget {
             tabs: [
               Tab(text: 'Buscar material'),
               Tab(text: 'Espacios'),
+              Tab(text: 'Plano'),
             ],
           ),
         ),
@@ -38,6 +40,7 @@ class BodegaModulo extends StatelessWidget {
           children: [
             _BuscarMaterial(permisos: permisos),
             _Espacios(permisos: permisos),
+            PlanoBodega(permisos: permisos),
           ],
         ),
       ),
@@ -667,6 +670,12 @@ class _EspacioFormState extends State<_EspacioForm> {
   late final _desc = TextEditingController(
     text: aTexto(widget.espacio?['description']),
   );
+  late final _capacidad = TextEditingController(
+    text: aTexto(widget.espacio?['capacity_value']),
+  );
+  late final _unidadCapacidad = TextEditingController(
+    text: aTexto(widget.espacio?['capacity_unit']),
+  );
   late bool _activo = widget.espacio?['active'] != false;
   bool _enviando = false;
 
@@ -674,6 +683,8 @@ class _EspacioFormState extends State<_EspacioForm> {
   void dispose() {
     _codigo.dispose();
     _desc.dispose();
+    _capacidad.dispose();
+    _unidadCapacidad.dispose();
     super.dispose();
   }
 
@@ -682,6 +693,8 @@ class _EspacioFormState extends State<_EspacioForm> {
       avisoError(context, 'Indica el código del espacio');
       return;
     }
+    final capacity=double.tryParse(_capacidad.text.replaceAll(',', '.'));
+    if(_capacidad.text.trim().isNotEmpty&&(capacity==null||!capacity.isFinite||capacity<=0)){avisoError(context,'Indica una capacidad positiva valida');return;}
     setState(() => _enviando = true);
     try {
       await Api.guardarEspacio(
@@ -689,6 +702,10 @@ class _EspacioFormState extends State<_EspacioForm> {
         codigo: _codigo.text.trim().toUpperCase(),
         descripcion: _desc.text.trim(),
         activo: _activo,
+        capacidad: _capacidad.text.trim().isEmpty
+            ? null
+            : double.parse(_capacidad.text.replaceAll(',', '.')),
+        unidadCapacidad: _unidadCapacidad.text.trim(),
       );
       if (!mounted) return;
       avisoOk(
@@ -708,48 +725,66 @@ class _EspacioFormState extends State<_EspacioForm> {
   Widget build(BuildContext context) {
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.espacio == null ? 'Nuevo espacio' : 'Editar espacio',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _codigo,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              labelText: 'Código (ej. A3, RACK-2)',
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          MediaQuery.viewInsetsOf(context).bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.espacio == null ? 'Nuevo espacio' : 'Editar espacio',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _desc,
-            decoration: const InputDecoration(labelText: 'Descripción'),
-          ),
-          if (widget.espacio != null)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Espacio activo'),
-              subtitle: const Text('Un espacio inactivo no recibe material'),
-              value: _activo,
-              onChanged: (v) => setState(() => _activo = v),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _codigo,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Código (ej. A3, RACK-2)',
+              ),
             ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _enviando ? null : _guardar,
-            child: const Text('Guardar'),
-          ),
-        ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: _desc,
+              decoration: const InputDecoration(labelText: 'Descripción'),
+            ),
+            TextField(
+              controller: _capacidad,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Capacidad nominal (opcional)',
+              ),
+            ),
+            TextField(
+              controller: _unidadCapacidad,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Unidad configurable de capacidad',
+              ),
+            ),
+            if (widget.espacio != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Espacio activo'),
+                subtitle: const Text('Un espacio inactivo no recibe material'),
+                value: _activo,
+                onChanged: (v) => setState(() => _activo = v),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _enviando ? null : _guardar,
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
       ),
     );
   }

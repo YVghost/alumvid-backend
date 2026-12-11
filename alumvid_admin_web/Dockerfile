@@ -9,9 +9,25 @@ WORKDIR /app
 COPY pubspec.yaml pubspec.lock ./
 RUN flutter pub get
 COPY . .
+ARG FIREBASE_VAPID_PUBLIC_KEY=""
+ARG FIREBASE_API_KEY=""
+ARG FIREBASE_AUTH_DOMAIN=""
+ARG FIREBASE_PROJECT_ID=""
+ARG FIREBASE_STORAGE_BUCKET=""
+ARG FIREBASE_MESSAGING_SENDER_ID=""
+ARG FIREBASE_APP_ID=""
+ARG FIREBASE_MEASUREMENT_ID=""
 ARG GOOGLE_MAPS_API_KEY=""
-RUN flutter build web --release \
-    --dart-define=GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY}
+RUN dart run tool/generate_firebase_worker.dart && flutter build web --release \
+    --dart-define=GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY} \
+    --dart-define=FIREBASE_API_KEY=${FIREBASE_API_KEY} \
+    --dart-define=FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN} \
+    --dart-define=FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID} \
+    --dart-define=FIREBASE_STORAGE_BUCKET=${FIREBASE_STORAGE_BUCKET} \
+    --dart-define=FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID} \
+    --dart-define=FIREBASE_APP_ID=${FIREBASE_APP_ID} \
+    --dart-define=FIREBASE_MEASUREMENT_ID=${FIREBASE_MEASUREMENT_ID} \
+    --dart-define=FIREBASE_VAPID_PUBLIC_KEY=${FIREBASE_VAPID_PUBLIC_KEY}
 
 FROM nginx:1.27-alpine AS development
 ENV GATEWAY_UPSTREAM=http://gateway-service:8080 \
@@ -27,10 +43,18 @@ FROM build AS production-build
 ARG API_BASE_URL=https://api.mateovghost.com
 ARG WEB_BASE_URL=https://app.mateovghost.com
 ARG WS_BASE_URL=wss://api.mateovghost.com
-RUN flutter build web --release --dart-define=APP_ENV=production \
+RUN dart run tool/generate_firebase_worker.dart && flutter build web --release --dart-define=APP_ENV=production \
     --dart-define=API_BASE_URL=${API_BASE_URL} \
     --dart-define=WEB_BASE_URL=${WEB_BASE_URL} \
-    --dart-define=WS_BASE_URL=${WS_BASE_URL}
+    --dart-define=WS_BASE_URL=${WS_BASE_URL} \
+    --dart-define=FIREBASE_API_KEY=${FIREBASE_API_KEY} \
+    --dart-define=FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN} \
+    --dart-define=FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID} \
+    --dart-define=FIREBASE_STORAGE_BUCKET=${FIREBASE_STORAGE_BUCKET} \
+    --dart-define=FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID} \
+    --dart-define=FIREBASE_APP_ID=${FIREBASE_APP_ID} \
+    --dart-define=FIREBASE_MEASUREMENT_ID=${FIREBASE_MEASUREMENT_ID} \
+    --dart-define=FIREBASE_VAPID_PUBLIC_KEY=${FIREBASE_VAPID_PUBLIC_KEY}
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS production
 COPY nginx/production.conf /etc/nginx/conf.d/default.conf
 COPY --from=production-build /app/build/web /usr/share/nginx/html

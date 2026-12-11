@@ -5,10 +5,12 @@ import 'core/sesion.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'services/api_service.dart';
+import 'services/firebase_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await FirebaseService.inicializar();
   await Apariencia.instancia.cargar();
   await initializeDateFormatting('es');
   await ApiService.initialize();

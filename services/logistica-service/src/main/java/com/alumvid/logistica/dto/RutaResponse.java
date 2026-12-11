@@ -27,6 +27,8 @@ public class RutaResponse {
     private LocalDateTime fechaInicio;
     private LocalDateTime fechaFin;
     private String comentarios;
+    private boolean returnPending;
+    private LocalDateTime returnConfirmedAt;
 
     @Builder.Default
     private List<DespachoResponse> paradas = new ArrayList<>();

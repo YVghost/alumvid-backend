@@ -1,4 +1,4 @@
-package com.alumvid.pedidos;
+package com.alumvid.reportes;
 import java.util.*;
 import java.util.zip.*;
 import java.nio.charset.StandardCharsets;
@@ -9,7 +9,7 @@ import java.text.Normalizer;
 class DashboardExport {
     @SuppressWarnings("unchecked")
     static byte[] render(Map<String,Object> data,String section,String format){
-        var sections=(Map<String,Object>)data.get("sections");if(!sections.containsKey(section))throw new PedidosError(400,"Dashboard desconocido");
+        var sections=(Map<String,Object>)data.get("sections");if(!sections.containsKey(section))throw new ApiSupport.Failure(400,"Dashboard desconocido");
         var lines=new ArrayList<List<String>>();lines.add(List.of("AlumVid - "+section,"Reporte empresarial"));
         lines.add(List.of("Generado UTC",data.get("generatedAt").toString()));lines.add(List.of("Zona operativa","America/Guayaquil"));
         ((Map<String,Object>)data.get("filters")).entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e->lines.add(List.of("Filtro "+e.getKey(),e.getValue().toString())));

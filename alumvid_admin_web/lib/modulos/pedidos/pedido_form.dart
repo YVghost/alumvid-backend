@@ -1,3 +1,4 @@
+import '../../shared/identificacion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
@@ -62,6 +63,10 @@ class _PedidoFormState extends State<PedidoForm> {
   bool _entrega = false;
   final _direccion = TextEditingController();
   final _recibe = TextEditingController();
+  final _telefonoReceptor = TextEditingController();
+  final _cedulaReceptor = TextEditingController();
+  final _referenciaEntrega = TextEditingController();
+  DateTime? _fechaRetiro;
   final _factura = TextEditingController();
   final _notas = TextEditingController();
   LatLng? _punto;
@@ -72,7 +77,15 @@ class _PedidoFormState extends State<PedidoForm> {
 
   @override
   void dispose() {
-    for (final c in [_direccion, _recibe, _factura, _notas]) {
+    for (final c in [
+      _direccion,
+      _recibe,
+      _factura,
+      _notas,
+      _telefonoReceptor,
+      _cedulaReceptor,
+      _referenciaEntrega,
+    ]) {
       c.dispose();
     }
     for (final l in _lineas) {
@@ -126,9 +139,9 @@ class _PedidoFormState extends State<PedidoForm> {
     if (u == null) return;
     setState(() {
       _punto = u.punto;
-      if (_direccion.text.trim().isEmpty && (u.direccion ?? '').isNotEmpty) {
-        _direccion.text = u.direccion!;
-      }
+      _direccion.text = (u.direccion ?? '').trim().isNotEmpty
+          ? u.direccion!
+          : '${u.punto.latitude.toStringAsFixed(6)}, ${u.punto.longitude.toStringAsFixed(6)}';
     });
   }
 
@@ -179,6 +192,10 @@ class _PedidoFormState extends State<PedidoForm> {
         'deliveryMode': _entrega ? 'ENTREGA' : 'RETIRO',
         'deliveryAddress': _entrega ? _direccion.text.trim() : '',
         'receiverName': _recibe.text.trim(),
+        'receiverPhone': _telefonoReceptor.text.trim(),
+        'receiverIdentification': _cedulaReceptor.text.trim(),
+        'deliveryReference': _entrega ? _referenciaEntrega.text.trim() : '',
+        'pickupAt': !_entrega ? _fechaRetiro?.toUtc().toIso8601String() : null,
         'notes': _notas.text.trim(),
         'externallyConfirmed': true,
         'externalInvoiceReference': _factura.text.trim(),
@@ -300,8 +317,9 @@ class _PedidoFormState extends State<PedidoForm> {
             if (_entrega) ...[
               TextFormField(
                 controller: _direccion,
+                readOnly: true,
                 decoration: const InputDecoration(
-                  labelText: 'Dirección de entrega *',
+                  labelText: 'Ubicacion seleccionada en el mapa',
                 ),
                 validator: (v) => _entrega && (v ?? '').trim().isEmpty
                     ? 'Indica la dirección'
@@ -340,6 +358,84 @@ class _PedidoFormState extends State<PedidoForm> {
                 labelText: _entrega ? 'Quién recibe' : 'Quién retira',
               ),
             ),
+            TextFormField(
+              controller: _telefonoReceptor,
+              validator: validarTelefono,
+              keyboardType: TextInputType.phone,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Telefono del receptor previsto (fijo o movil)',
+              ),
+            ),
+            TextFormField(
+              controller: _cedulaReceptor,
+              keyboardType: TextInputType.number,
+              maxLength: 10,
+              decoration: const InputDecoration(
+                labelText: 'Cedula del receptor previsto (opcional)',
+              ),
+              validator: (v) =>
+                  (v ?? '').isNotEmpty && !RegExp(r'^\d{10}$').hasMatch(v!)
+                  ? 'La cedula debe tener 10 digitos'
+                  : null,
+            ),
+            if (_entrega)
+              TextFormField(
+                controller: _referenciaEntrega,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Referencia de entrega',
+                  hintText: 'Piso, puerta o indicacion adicional',
+                ),
+              ),
+            if (!_entrega)
+              ListTile(
+                leading: const Icon(Icons.event_available),
+                title: const Text('Fecha prevista de retiro'),
+                subtitle: Text(
+                  _fechaRetiro == null
+                      ? 'Opcional; dentro de las proximas 72 horas'
+                      : _fechaRetiro.toString(),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Limpiar fecha',
+                  onPressed: () => setState(() => _fechaRetiro = null),
+                  icon: const Icon(Icons.clear),
+                ),
+                onTap: () async {
+                  final now = DateTime.now();
+                  final day = await showDatePicker(
+                    context: context,
+                    initialDate: _fechaRetiro ?? now,
+                    firstDate: DateTime(now.year, now.month, now.day),
+                    lastDate: now.add(const Duration(hours: 72)),
+                  );
+                  if (day == null || !mounted || !context.mounted) return;
+                  final time = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay.fromDateTime(
+                      _fechaRetiro ?? now.add(const Duration(hours: 1)),
+                    ),
+                  );
+                  if (time == null || !mounted || !context.mounted) return;
+                  final chosen = DateTime(
+                    day.year,
+                    day.month,
+                    day.day,
+                    time.hour,
+                    time.minute,
+                  );
+                  if (chosen.isBefore(now) ||
+                      chosen.isAfter(now.add(const Duration(hours: 72)))) {
+                    avisoError(
+                      context,
+                      'La fecha debe estar dentro de las proximas 72 horas',
+                    );
+                    return;
+                  }
+                  setState(() => _fechaRetiro = chosen);
+                },
+              ),
             SeccionTitulo(
               'Productos (${_lineas.length})',
               accion: TextButton.icon(

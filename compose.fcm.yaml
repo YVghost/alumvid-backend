@@ -1,0 +1,15 @@
+# Optional server-side FCM credentials. Never include the JSON in an image.
+# Add -f compose.fcm.yaml when the host credential file has been securely provisioned.
+services:
+  notificaciones-service:
+    environment:
+      FCM_ENABLED: 'true'
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?Required FIREBASE_PROJECT_ID}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-adminsdk.json
+    volumes:
+      - type: bind
+        source: ${FIREBASE_ADMIN_CREDENTIALS_HOST_PATH:?Required absolute Firebase credential path on Docker host}
+        target: /run/secrets/firebase-adminsdk.json
+        read_only: true
+        bind:
+          create_host_path: false

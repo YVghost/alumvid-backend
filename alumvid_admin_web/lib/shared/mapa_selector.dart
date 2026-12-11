@@ -40,6 +40,9 @@ class _MapaSelectorScreenState extends State<MapaSelectorScreen> {
   List<PlaceSearchResult> _resultados = [];
   bool _buscando = false;
   Timer? _espera;
+  final Stopwatch _tapClock = Stopwatch()..start();
+  Duration? _lastTap;
+  Offset? _lastTapPosition;
 
   @override
   void dispose() {
@@ -100,7 +103,7 @@ class _MapaSelectorScreenState extends State<MapaSelectorScreen> {
             icon: const Icon(Icons.check),
             label: Text(
               _punto == null
-                  ? 'Busca la dirección o toca el mapa'
+                  ? 'Busca o haz doble toque en el mapa'
                   : 'Usar esta ubicación',
             ),
           ),
@@ -113,11 +116,31 @@ class _MapaSelectorScreenState extends State<MapaSelectorScreen> {
             options: MapOptions(
               initialCenter: widget.inicial ?? quito,
               initialZoom: widget.inicial == null ? 12 : 16,
-              onTap: (_, p) => setState(() {
-                _punto = p;
-                _direccion = null;
-                _resultados = [];
-              }),
+              interactionOptions: const InteractionOptions(
+                flags:
+                    InteractiveFlag.all &
+                    ~InteractiveFlag.doubleTapZoom &
+                    ~InteractiveFlag.doubleTapDragZoom,
+              ),
+              onTap: (tap, p) {
+                final now = _tapClock.elapsed;
+                final position = tap.relative ?? tap.global;
+                final doubleTap =
+                    _lastTap != null &&
+                    now - _lastTap! < const Duration(milliseconds: 400) &&
+                    _lastTapPosition != null &&
+                    (position - _lastTapPosition!).distance < 24;
+                _lastTap = now;
+                _lastTapPosition = position;
+                if (doubleTap) {
+                  _lastTap = null;
+                  setState(() {
+                    _punto = p;
+                    _direccion = null;
+                    _resultados = [];
+                  });
+                }
+              },
             ),
             children: [
               TileLayer(

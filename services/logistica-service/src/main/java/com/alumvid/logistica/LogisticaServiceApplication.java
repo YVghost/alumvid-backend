@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 /**
  * Punto de entrada del microservicio de logistica, PostGIS y telemetria en tiempo real.
  */
+@org.springframework.scheduling.annotation.EnableScheduling
 @SpringBootApplication
 public class LogisticaServiceApplication {
 

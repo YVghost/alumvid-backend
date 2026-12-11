@@ -14,6 +14,7 @@ class InventoryService {
     public InventoryRepository.Product create(InventoryApi.ProductInput r,AuthClient.Identity actor) {
         if(!actor.can("CATALOG_CREATE"))throw new InventoryError(403,"Sin permiso para crear productos");
         if(!r.active()) throw new InventoryError(400,"Un producto nuevo debe estar activo");
+        if(r.unit()!=InventoryRepository.Unit.UNIDAD)throw new InventoryError(400,"Los productos nuevos se registran por piezas o articulos; las magnitudes se calculan desde sus medidas");
         UUID id=UUID.randomUUID();products.insert(id,r);
         var product=products.get(id,false);products.audit(id,actor,"PRODUCT_CREATED",product.toString());return product;
     }
@@ -40,10 +41,12 @@ class InventoryService {
         var existing=products.request(id,r.requestId());
         if(existing.isPresent()) {
             var m=existing.get();
-            if(m.type()!=r.type() || m.quantity().compareTo(r.quantity())!=0 || !m.reason().equals(r.reason().trim()) || !m.reference().equals(InventoryRepository.text(r.reference())) || !m.actorId().equals(actor.id()))
+            if(m.type()!=r.type() || m.quantity().compareTo(r.quantity())!=0 || !m.reason().equals(r.reason().trim()) || !m.reference().equals(InventoryRepository.text(r.reference())) || !m.actorId().equals(actor.id()) || !m.receivingLocation().equals(InventoryRepository.text(r.location())))
                 throw new InventoryError(409,"Este identificador de solicitud ya se usó con otros datos");
             return m;
         }
+        if(r.type()==InventoryRepository.MovementType.INGRESO&&(product.unit()!=InventoryRepository.Unit.UNIDAD||r.quantity().stripTrailingZeros().scale()>0))throw new InventoryError(400,"Registra cantidades enteras de articulos; concilia las referencias antiguas antes de recibir material");
+        if(r.expectedStock()!=null&&product.stock().compareTo(r.expectedStock())!=0)throw new InventoryError(409,"El stock cambio desde el conteo; verifica de nuevo antes de ajustar");
         if(product.piecesManaged()) throw new InventoryError(409,"Este producto se gestiona por piezas: registra ingresos, cortes y ajustes desde Retazos");
         if(!product.active()) throw new InventoryError(409,"El producto está inactivo");
         if(r.type()!=InventoryRepository.MovementType.AJUSTE && r.quantity().signum()<=0) throw new InventoryError(400,"La cantidad debe ser mayor que cero");
@@ -56,6 +59,8 @@ class InventoryService {
         if(after.signum()<0) throw new InventoryError(409,"Stock insuficiente para registrar la salida");
         if(after.precision()-after.scale()>15) throw new InventoryError(400,"El saldo supera la capacidad permitida");
         if(delta.signum()==0) throw new InventoryError(400,"El ajuste no modifica las existencias");
+        if(r.location()!=null&&!r.location().isBlank()&&r.type()!=InventoryRepository.MovementType.INGRESO)throw new InventoryError(400,"La ubicacion de recepcion solo corresponde a ingresos");
+        products.receivingLocation(r.location());
         products.movement(UUID.randomUUID(),r,product,delta,after,actor);
         return products.request(id,r.requestId()).orElseThrow();
     }

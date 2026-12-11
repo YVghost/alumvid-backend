@@ -52,6 +52,23 @@ enum Modulo {
     'VENDEDOR',
     'BODEGUERO',
   }),
+  catalogo('Catalogo', Icons.category_outlined, Icons.category, {'ADMINISTRADOR','VENDEDOR','BODEGUERO','CHOFER'}),
+  compras('Compras', Icons.shopping_cart_outlined, Icons.shopping_cart, {'ADMINISTRADOR','VENDEDOR','BODEGUERO'}),
+  flota('Flota', Icons.airport_shuttle_outlined, Icons.airport_shuttle, {'ADMINISTRADOR','BODEGUERO','CHOFER'}),
+  ajustes('Ajustes', Icons.fact_check_outlined, Icons.fact_check, {
+    'ADMINISTRADOR',
+    'BODEGUERO',
+  }),
+  notificaciones(
+    'Notificaciones',
+    Icons.notifications_outlined,
+    Icons.notifications,
+    {'ADMINISTRADOR', 'VENDEDOR', 'BODEGUERO', 'CHOFER'},
+  ),
+  proveedores('Proveedores', Icons.storefront_outlined, Icons.storefront, {
+    'ADMINISTRADOR',
+    'VENDEDOR',
+  }),
   usuarios('Usuarios', Icons.people_alt_outlined, Icons.people_alt, {
     'ADMINISTRADOR',
   });
@@ -102,6 +119,13 @@ class Sesion {
     Modulo.rutas => usuario.can('ROUTE_CREATE'),
     Modulo.retazos => usuario.can('REMNANTS_READ'),
     Modulo.bodega => usuario.can('LOCATIONS_MANAGE'),
+    Modulo.catalogo => usuario.can('INVENTORY_READ'),
+    Modulo.compras => usuario.can('PURCHASES_CREATE') || usuario.can('STOCK_RECEIVE'),
+    Modulo.flota => usuario.permissions?.any((p)=>p.startsWith('ROUTE_')) ?? false,
+    Modulo.ajustes =>
+      usuario.can('STOCK_ADJUST') || usuario.can('STOCK_ADJUST_REQUEST'),
+    Modulo.notificaciones => true,
+    Modulo.proveedores => usuario.can('SUPPLIERS_MANAGE'),
     Modulo.usuarios => usuario.can('USERS_MANAGE'),
   };
 
@@ -116,6 +140,12 @@ class Sesion {
     Modulo.bodega,
     Modulo.rutas,
     Modulo.monitoreo,
+    Modulo.catalogo,
+    Modulo.compras,
+    Modulo.flota,
+    Modulo.ajustes,
+    Modulo.notificaciones,
+    Modulo.proveedores,
     Modulo.usuarios,
   ].where(puede).toList();
 

@@ -10,7 +10,10 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController @RequestMapping("/api/ubicaciones")
 class UbicacionesApi {
-    record Space(@NotBlank @Size(max=100) String code,@Size(max=500) String description,@NotNull Boolean active) {}
+    record Space(@NotBlank @Size(max=100) String code,@Size(max=500) String description,@NotNull Boolean active,
+        @DecimalMin(value="0",inclusive=false) BigDecimal capacityValue,@Size(max=40) String capacityUnit) {
+        Space(String code,String description,Boolean active){this(code,description,active,null,null);}
+    }
     record Move(@NotNull UUID requestId,@NotNull UUID productId,UUID fromSpaceId,@NotNull UUID toSpaceId,
         @DecimalMin(value="0",inclusive=false) @Digits(integer=15,fraction=12) BigDecimal quantity,
         @Size(max=200) List<@NotNull UUID> pieceIds,@NotBlank @Size(max=500) String reason) {}

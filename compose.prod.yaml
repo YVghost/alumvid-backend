@@ -279,6 +279,9 @@ services:
       immutable IMAGE_TAG}
     restart: unless-stopped
     environment:
+      REQUIRE_WAREHOUSE_RETURN: ${REQUIRE_WAREHOUSE_RETURN:-true}
+      REQUIRE_ROUTE_VEHICLE: ${REQUIRE_ROUTE_VEHICLE:-true}
+      FLOTA_URL: http://flota-service:8090
       SPRING_PROFILES_ACTIVE: prod
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
       DB_HOST: postgres-postgis
@@ -323,6 +326,251 @@ services:
       timeout: 5s
       retries: 5
       start_period: 120s
+  proveedores-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/proveedores-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
+      DB_HOST: postgres-postgis
+      DB_PORT: '5432'
+      DB_NAME: ${DB_NAME:?Required DB_NAME}
+      DB_USER: ${DB_USER:?Required DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Required DB_PASSWORD}
+      DB_POOL_SIZE: '2'
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+    expose:
+    - '8087'
+    networks:
+    - private
+    labels:
+      traefik.enable: 'false'
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+    mem_limit: 384m
+    logging: *id001
+    stop_grace_period: 40s
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8087/actuator/health']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+  ajustes-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/ajustes-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
+      DB_HOST: postgres-postgis
+      DB_PORT: '5432'
+      DB_NAME: ${DB_NAME:?Required DB_NAME}
+      DB_USER: ${DB_USER:?Required DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Required DB_PASSWORD}
+      DB_POOL_SIZE: '2'
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+    expose:
+    - '8089'
+    networks:
+    - private
+    labels:
+      traefik.enable: 'false'
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+    mem_limit: 384m
+    logging: *id001
+    stop_grace_period: 40s
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8089/actuator/health']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+  notificaciones-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/notificaciones-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
+      DB_HOST: postgres-postgis
+      DB_PORT: '5432'
+      DB_NAME: ${DB_NAME:?Required DB_NAME}
+      DB_USER: ${DB_USER:?Required DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Required DB_PASSWORD}
+      DB_POOL_SIZE: '2'
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+    expose:
+    - '8091'
+    networks:
+    - private
+    labels:
+      traefik.enable: 'false'
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+    mem_limit: 384m
+    logging: *id001
+    stop_grace_period: 40s
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8091/actuator/health']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+  reportes-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/reportes-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
+      DB_HOST: postgres-postgis
+      DB_PORT: '5432'
+      DB_NAME: ${DB_NAME:?Required DB_NAME}
+      DB_USER: ${DB_USER:?Required DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Required DB_PASSWORD}
+      DB_POOL_SIZE: '2'
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+    expose:
+    - '8092'
+    networks:
+    - private
+    labels:
+      traefik.enable: 'false'
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+    mem_limit: 384m
+    logging: *id001
+    stop_grace_period: 40s
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8092/actuator/health']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+  compras-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/compras-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
+      DB_HOST: postgres-postgis
+      DB_PORT: '5432'
+      DB_NAME: ${DB_NAME:?Required DB_NAME}
+      DB_USER: ${DB_USER:?Required DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Required DB_PASSWORD}
+      DB_POOL_SIZE: '2'
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+    expose:
+    - '8088'
+    networks:
+    - private
+    labels:
+      traefik.enable: 'false'
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+    mem_limit: 384m
+    logging: *id001
+    stop_grace_period: 40s
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8088/actuator/health']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+  flota-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/flota-service:${IMAGE_TAG:?Required immutable IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
+      DB_HOST: postgres-postgis
+      DB_PORT: '5432'
+      DB_NAME: ${DB_NAME:?Required DB_NAME}
+      DB_USER: ${DB_USER:?Required DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Required DB_PASSWORD}
+      DB_POOL_SIZE: '2'
+      AUTH_URL: http://usuarios-service:8081
+      LOGISTICA_URL: http://logistica-service:8083
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx160m -Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError
+    expose:
+    - '8090'
+    networks:
+    - private
+    labels:
+      traefik.enable: 'false'
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+    mem_limit: 384m
+    logging: *id001
+    stop_grace_period: 40s
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8090/actuator/health']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
   gateway-service:
     image: ${IMAGE_REGISTRY:-ghcr.io/yvghost/alumvid-backend}/gateway-service:${IMAGE_TAG:?Required
       immutable IMAGE_TAG}
@@ -331,6 +579,12 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Required CORS_ALLOWED_ORIGINS}
       AUTH_SERVICE_URL: http://usuarios-service:8081
+      FLOTA_SERVICE_URL: http://flota-service:8090
+      COMPRAS_SERVICE_URL: http://compras-service:8088
+      REPORTES_SERVICE_URL: http://reportes-service:8092
+      NOTIFICACIONES_SERVICE_URL: http://notificaciones-service:8091
+      AJUSTES_SERVICE_URL: http://ajustes-service:8089
+      PROVEEDORES_SERVICE_URL: http://proveedores-service:8087
       INVENTARIO_SERVICE_URL: http://inventario-service:8082
       RETAZOS_SERVICE_URL: http://retazos-service:8084
       PEDIDOS_SERVICE_URL: http://pedidos-service:8085

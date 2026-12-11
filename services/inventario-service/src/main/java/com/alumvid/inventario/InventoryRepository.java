@@ -18,7 +18,7 @@ class InventoryRepository {
     record Movement(UUID id,UUID requestId,UUID productId,MovementType type,
         @JsonSerialize(using=PlainDecimalSerializer.class) BigDecimal quantity,@JsonSerialize(using=PlainDecimalSerializer.class) BigDecimal delta,
         @JsonSerialize(using=PlainDecimalSerializer.class) BigDecimal stockBefore,@JsonSerialize(using=PlainDecimalSerializer.class) BigDecimal stockAfter,
-        String reason,String reference,UUID actorId,String actorName,OffsetDateTime occurredAt) {}
+        String reason,String reference,UUID actorId,String actorName,OffsetDateTime occurredAt,String receivingLocation) {}
     record GlobalMovement(UUID id,UUID requestId,UUID productId,String productCode,String productName,String unit,
         MovementType type,
         @JsonFormat(shape=JsonFormat.Shape.STRING) BigDecimal quantity,
@@ -30,7 +30,7 @@ class InventoryRepository {
     private final JdbcTemplate db;
     InventoryRepository(JdbcTemplate db) { this.db=db; }
     private final RowMapper<Product> productMapper=(r,n)->new Product(r.getObject("id",UUID.class),r.getString("code"),r.getString("name"),r.getString("category"),Unit.valueOf(r.getString("unit")),r.getString("description"),r.getString("supplier"),r.getString("external_code"),r.getString("location"),r.getBigDecimal("min_stock"),r.getBigDecimal("stock"),r.getBoolean("active"),r.getBoolean("pieces_managed"),r.getObject("created_at",OffsetDateTime.class),r.getObject("updated_at",OffsetDateTime.class));
-    private final RowMapper<Movement> movementMapper=(r,n)->new Movement(r.getObject("id",UUID.class),r.getObject("request_id",UUID.class),r.getObject("product_id",UUID.class),MovementType.valueOf(r.getString("type")),r.getBigDecimal("quantity"),r.getBigDecimal("delta"),r.getBigDecimal("stock_before"),r.getBigDecimal("stock_after"),r.getString("reason"),r.getString("reference"),r.getObject("actor_id",UUID.class),r.getString("actor_name"),r.getObject("occurred_at",OffsetDateTime.class));
+    private final RowMapper<Movement> movementMapper=(r,n)->new Movement(r.getObject("id",UUID.class),r.getObject("request_id",UUID.class),r.getObject("product_id",UUID.class),MovementType.valueOf(r.getString("type")),r.getBigDecimal("quantity"),r.getBigDecimal("delta"),r.getBigDecimal("stock_before"),r.getBigDecimal("stock_after"),r.getString("reason"),r.getString("reference"),r.getObject("actor_id",UUID.class),r.getString("actor_name"),r.getObject("occurred_at",OffsetDateTime.class),r.getString("receiving_location"));
     private final RowMapper<GlobalMovement> globalMovementMapper=(r,n)->new GlobalMovement(r.getObject("id",UUID.class),r.getObject("request_id",UUID.class),r.getObject("product_id",UUID.class),r.getString("product_code"),r.getString("product_name"),r.getString("product_unit"),MovementType.valueOf(r.getString("type")),r.getBigDecimal("quantity"),r.getBigDecimal("delta"),r.getBigDecimal("stock_before"),r.getBigDecimal("stock_after"),r.getString("reason"),r.getString("reference"),r.getObject("actor_id",UUID.class),r.getString("actor_name"),r.getObject("occurred_at",OffsetDateTime.class));
     BigDecimal reserved(UUID id) { return db.queryForObject("SELECT COALESCE(SUM(quantity),0) FROM inventario.stock_reservation WHERE product_id=? AND state='ACTIVA'",BigDecimal.class,id); }
     Product get(UUID id,boolean lock) {
@@ -53,13 +53,18 @@ class InventoryRepository {
             r.name().trim(),r.category().trim().toUpperCase(Locale.ROOT),r.unit().name(),text(r.description()),text(r.supplier()),text(r.externalCode()),text(r.location()),r.minStock(),r.active(),id);
     }
     static String text(String value) { return value==null?"":value.trim(); }
+    void receivingLocation(String location){if(location==null||location.isBlank()){db.queryForObject("SELECT set_config('alumvid.receiving_location','',true)",String.class);return;}
+        if(!Boolean.TRUE.equals(db.queryForObject("SELECT to_regclass('ubicaciones.space') IS NOT NULL",Boolean.class)))throw new InventoryError(503,"Configura Ubicaciones antes de recibir en un espacio");
+        var rows=db.queryForList("SELECT code FROM ubicaciones.space WHERE lower(code)=lower(?) AND active AND deleted_at IS NULL FOR UPDATE",location.trim());if(rows.isEmpty())throw new InventoryError(409,"El espacio de recepcion no existe o esta inactivo");
+        db.queryForObject("SELECT set_config('alumvid.receiving_location',?,true)",String.class,rows.getFirst().get("code"));
+    }
     boolean hasMovements(UUID id) { return db.queryForObject("SELECT count(*) FROM inventario.movement WHERE product_id=?",Long.class,id)>0; }
     Optional<Movement> request(UUID id,UUID requestId) {
         return db.query("SELECT * FROM inventario.movement WHERE product_id=? AND request_id=?",movementMapper,id,requestId).stream().findFirst();
     }
     void movement(UUID id,InventoryApi.MovementInput r,Product p,BigDecimal delta,BigDecimal after,AuthClient.Identity actor) {
-        db.update("INSERT INTO inventario.movement(id,request_id,product_id,type,quantity,delta,stock_before,stock_after,reason,reference,actor_id,actor_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            id,r.requestId(),p.id(),r.type().name(),r.quantity(),delta,p.stock(),after,r.reason().trim(),text(r.reference()),actor.id(),actor.fullName());
+        db.update("INSERT INTO inventario.movement(id,request_id,product_id,type,quantity,delta,stock_before,stock_after,reason,reference,actor_id,actor_name,receiving_location) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            id,r.requestId(),p.id(),r.type().name(),r.quantity(),delta,p.stock(),after,r.reason().trim(),text(r.reference()),actor.id(),actor.fullName(),text(r.location()));
         db.update("UPDATE inventario.product SET stock=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",after,p.id());
     }
     Page<Movement> movements(UUID id,int page,int size) {

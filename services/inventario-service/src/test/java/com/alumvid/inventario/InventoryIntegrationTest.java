@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class InventoryIntegrationTest {
     @Autowired InventoryRepository products;
+    @Autowired MasterCatalogApi masters;
     @Autowired InventoryService service;
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
@@ -64,7 +65,8 @@ class InventoryIntegrationTest {
     }
     @Test void preservesDecimalStockAndLedger() {
         var p=product();
-        service.move(p.id(),move(InventoryRepository.MovementType.INGRESO,"62.83"),warehouse);
+        db.update("UPDATE inventario.product SET stock=61.83 WHERE id=?",p.id());
+        service.move(p.id(),move(InventoryRepository.MovementType.INGRESO,"1"),warehouse);
         var out=service.move(p.id(),move(InventoryRepository.MovementType.AJUSTE,"62.50"),admin);
         assertEquals(0,new BigDecimal("62.50").compareTo(products.get(p.id(),false).stock()));
         assertEquals(0,new BigDecimal("62.83").compareTo(out.stockBefore()));
@@ -158,4 +160,7 @@ class InventoryIntegrationTest {
         assertEquals(403,assertThrows(InventoryError.class,()->service.move(p.id(),move(InventoryRepository.MovementType.AJUSTE,"1"),editor)).status);
     }
 
+    @Test void mastersPreserveVariantIdsAndStockWhenRegrouped(){var p=product();var created=(Map<?,?>)masters.create(new MasterCatalogApi.Master("MASTER-"+UUID.randomUUID().toString().substring(0,8),"Familia QA",p.category()),admin);UUID master=(UUID)created.get("id");masters.link(master,new MasterCatalogApi.Link(p.id()),warehouse);assertEquals(master,db.queryForObject("SELECT master_id FROM inventario.product WHERE id=?",UUID.class,p.id()));assertEquals(p.stock(),products.get(p.id(),false).stock());assertEquals(p.id(),products.get(p.id(),false).id());assertThrows(InventoryError.class,()->masters.link(master,new MasterCatalogApi.Link(p.id()),seller));}
+    @Test void photosAreValidatedAndReadRequiresAuthentication()throws Exception{var p=product();var image=new java.awt.image.BufferedImage(3,3,java.awt.image.BufferedImage.TYPE_INT_RGB);var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"png",out);masters.upload(p.id(),new org.springframework.mock.web.MockMultipartFile("file","foto.png","image/png",out.toByteArray()),warehouse);assertEquals("image/png",masters.photo(p.id(),false).getHeaders().getContentType().toString());assertThrows(InventoryError.class,()->masters.upload(p.id(),new org.springframework.mock.web.MockMultipartFile("file","fake.png","image/png","not an image".getBytes()),warehouse));mvc.perform(get("/api/inventario/masters/"+p.id()+"/photo")).andExpect(status().isUnauthorized());assertThrows(InventoryError.class,()->masters.deletePhoto(p.id(),seller));}
+    @Test void physicalReceiptsRequireIntegersAndNewProductsHaveNoFreeUnit(){var p=product();assertEquals(400,assertThrows(InventoryError.class,()->service.move(p.id(),move(InventoryRepository.MovementType.INGRESO,"0.5"),admin)).status);assertEquals(400,assertThrows(InventoryError.class,()->service.create(input("M-"+UUID.randomUUID().toString().substring(0,8),InventoryRepository.Unit.METRO,true),admin)).status);}
 }

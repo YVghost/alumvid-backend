@@ -46,7 +46,7 @@ class LogisticaServiceTests {
     @BeforeEach
     void setUp() {
         service = new LogisticaServiceImpl(choferes, destinos, despachos, rutas, mock(SimpMessagingTemplate.class),
-                mock(GoogleRoutesService.class), mock(JdbcTemplate.class), bridge, pedidos, auth, new ObjectMapper());
+                mock(GoogleRoutesService.class), mock(JdbcTemplate.class), bridge, pedidos, auth, new ObjectMapper(), new com.alumvid.logistica.service.WarehouseReturn(mock(JdbcTemplate.class),false), new com.alumvid.logistica.service.FleetCheck(false,"http://127.0.0.1:1"));
         var admin = new AuthClient.Identity(UUID.randomUUID(), "ADMIN", "Admin", Set.of("ADMINISTRADOR"), false, true, false,Set.of("ROUTE_CREATE","ROUTE_READ_ALL","ROUTE_UPDATE"));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(admin, "Bearer test", List.of()));
         when(choferes.findById(chofer.getId())).thenReturn(Optional.of(chofer));
@@ -186,4 +186,11 @@ class LogisticaServiceTests {
         assertEquals(1,result.size());verify(choferes,never()).save(other);
     }
 
+    @Test void cancellationAfterDepartureKeepsPhysicalReturnPending(){
+        var jdbc=mock(JdbcTemplate.class);var fence=new com.alumvid.logistica.service.WarehouseReturn(jdbc,true);
+        service=new LogisticaServiceImpl(choferes,destinos,despachos,rutas,mock(SimpMessagingTemplate.class),mock(GoogleRoutesService.class),mock(JdbcTemplate.class),bridge,pedidos,auth,new ObjectMapper(),fence,new com.alumvid.logistica.service.FleetCheck(false,"http://127.0.0.1:1"));
+        var r=ruta(EstadoRuta.EN_CURSO);parada(r,1,EstadoDespacho.PENDIENTE);chofer.setEstadoDisponibilidad(EstadoChofer.EN_RUTA);
+        service.cancelarRutaConsolidada(r.getId(),"Retorno por incidencia");assertTrue(r.isReturnPending());assertEquals(EstadoRuta.CANCELADA,r.getEstado());assertEquals(EstadoChofer.EN_RUTA,chofer.getEstadoDisponibilidad());
+        assertThrows(ResponseStatusException.class,()->service.completarRutaConsolidada(r.getId()));
+    }
 }

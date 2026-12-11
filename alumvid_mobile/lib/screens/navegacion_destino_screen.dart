@@ -1,3 +1,4 @@
+import '../services/gps_tracking_service.dart';
 import '../services/gps_observation.dart';
 import 'package:alumvid_admin_web/shared/tema.dart';
 
@@ -155,23 +156,16 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
       _aceptarObservacion(pos);
       await _trazarRutaVial(LatLng(pos.latitude, pos.longitude));
       if (!mounted) return;
-      _positionStreamSub =
-          Geolocator.getPositionStream(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              distanceFilter: 5,
-            ),
-          ).listen(
-            _aceptarObservacion,
-            onError: (_) {
-              if (mounted) {
-                setState(
-                  () =>
-                      _gpsError = 'Sin senal GPS. No se inventaran posiciones.',
-                );
-              }
-            },
-          );
+      _positionStreamSub = GpsTrackingService.positions.listen(
+        _aceptarObservacion,
+        onError: (_) {
+          if (mounted) {
+            setState(
+              () => _gpsError = 'Sin senal GPS. No se inventaran posiciones.',
+            );
+          }
+        },
+      );
       _telemetriaTimer = Timer.periodic(const Duration(seconds: 5), (_) {
         if (mounted) _transmitirTelemetriaAlServidor();
       });

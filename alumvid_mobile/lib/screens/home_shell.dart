@@ -1,3 +1,11 @@
+import '../services/gps_tracking_service.dart';
+import 'package:alumvid_admin_web/modulos/catalogo/catalogo_modulo.dart';
+import 'package:alumvid_admin_web/modulos/compras/compras_modulo.dart';
+import 'package:alumvid_admin_web/modulos/flota/flota_modulo.dart';
+import 'package:alumvid_admin_web/modulos/ajustes/ajustes_modulo.dart';
+import 'package:alumvid_admin_web/modulos/notificaciones/notificaciones_modulo.dart';
+import 'package:alumvid_admin_web/services/push_service.dart';
+import 'package:alumvid_admin_web/modulos/proveedores/proveedores_modulo.dart';
 import 'package:alumvid_admin_web/modulos/dashboards/dashboards_modulo.dart';
 import 'dart:async';
 import 'package:alumvid_admin_web/services/api_service.dart' as shared;
@@ -75,6 +83,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    PushService.sync().catchError((_) {});
+    if(_vista.usuario.can('ROUTE_EXECUTE')) GpsTrackingService.start(_vista.usuario.id).catchError((_) {});
     GatewayClient.sessionExpired.addListener(_sesionExpirada);
     shared.ApiService.currentIdentity.addListener(_identityChanged);
     _permissionTimer = Timer.periodic(
@@ -147,6 +157,12 @@ class _HomeShellState extends State<HomeShell> {
       Modulo.inventario => InventarioModulo(permisos: s.permisos),
       Modulo.retazos => PiezasModulo(permisos: s.permisos),
       Modulo.bodega => BodegaModulo(permisos: s.permisos),
+      Modulo.catalogo => CatalogoModulo(permisos: s.permisos),
+      Modulo.compras => ComprasModulo(permisos: s.permisos),
+      Modulo.flota => FlotaModulo(permisos: s.permisos),
+      Modulo.ajustes => AjustesModulo(permisos: s.permisos),
+      Modulo.notificaciones => const NotificacionesModulo(),
+      Modulo.proveedores => ProveedoresModulo(permisos: s.permisos),
       Modulo.usuarios => UsuariosModulo(permisos: s.permisos),
     };
   }
@@ -232,6 +248,7 @@ class _HomeShellState extends State<HomeShell> {
           child: Column(
             children: [
               _cabeceraTrabajo(),
+              if(_vista.usuario.can('ROUTE_EXECUTE'))ValueListenableBuilder<String>(valueListenable:GpsTrackingService.status,builder:(context,message,_)=>Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),child:Text(message,style:Theme.of(context).textTheme.bodySmall))),
               Expanded(
                 child: IndexedStack(
                   key: ValueKey(_authorizationRevision),

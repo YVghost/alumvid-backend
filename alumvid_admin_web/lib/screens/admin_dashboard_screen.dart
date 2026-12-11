@@ -1,3 +1,10 @@
+import '../modulos/catalogo/catalogo_modulo.dart';
+import '../modulos/compras/compras_modulo.dart';
+import '../modulos/flota/flota_modulo.dart';
+import '../modulos/ajustes/ajustes_modulo.dart';
+import '../modulos/notificaciones/notificaciones_modulo.dart';
+import '../services/push_service.dart';
+import '../modulos/proveedores/proveedores_modulo.dart';
 import '../modulos/dashboards/dashboards_modulo.dart';
 import '../shared/gateway_client.dart';
 import '../shared/tema.dart';
@@ -178,6 +185,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    PushService.sync().catchError((_) {});
     _inicializarDatos();
     _iniciarSuscripcionWebSocket();
     ApiService.currentIdentity.addListener(_authorizationChanged);
@@ -664,6 +672,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Map<String, String> get _titulosPestana {
     switch (_selectedTabIndex) {
+      case 14:
+        return {
+          'title': 'Catalogo',
+          'subtitle': 'Maestros, variantes y fotografia',
+        };
+      case 12:
+        return {
+          'title': 'Compras',
+          'subtitle': 'Compras y recepciones parciales',
+        };
+      case 13:
+        return {'title': 'Flota', 'subtitle': 'Vehiculos y asignacion a rutas'};
+      case 10:
+        return {
+          'title': 'Ajustes',
+          'subtitle': 'Solicitudes y aprobaciones de inventario',
+        };
+      case 11:
+        return {
+          'title': 'Notificaciones',
+          'subtitle': 'Bandeja de avisos operativos',
+        };
+      case 9:
+        return {
+          'title': 'Proveedores',
+          'subtitle': 'Catalogo e historial de relaciones comerciales',
+        };
       case 8:
         return {
           'title': 'Centro de control',
@@ -780,6 +815,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final entries = <(int, String, IconData, Color)>[
       (8, 'Dashboards', Icons.space_dashboard_outlined, AppColors.lavender),
       (6, 'Inventario', Icons.inventory_2_outlined, AppColors.sky),
+      (14, 'Catalogo', Icons.category_outlined, AppColors.lavender),
+      (12, 'Compras', Icons.shopping_cart_outlined, AppColors.mint),
+      (13, 'Flota', Icons.local_shipping_outlined, AppColors.sky),
+      (10, 'Ajustes', Icons.fact_check_outlined, AppColors.peach),
+      (11, 'Notificaciones', Icons.notifications_outlined, AppColors.sky),
+      (9, 'Proveedores', Icons.storefront_outlined, AppColors.mint),
       (3, 'Pedidos', Icons.receipt_long_outlined, AppColors.lavender),
       (5, 'Bodega', Icons.grid_view_outlined, AppColors.mint),
       (2, 'Rutas y entregas', Icons.alt_route_outlined, AppColors.sky),
@@ -864,12 +905,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             Expanded(
               child: ListView(
+                key: const ValueKey('admin-navigation'),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
                   for (final e in entries)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Tooltip(
+                        key: ValueKey('nav-${e.$2}'),
                         message: compact ? e.$2 : '',
                         child: Material(
                           color: _selectedTabIndex == e.$1
@@ -1138,6 +1181,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // VISTA ACTIVA
   Widget _buildContenidoPestanaActiva() {
     switch (_selectedTabIndex) {
+      case 14:
+        return ConTemaAlumVid(child: CatalogoModulo(permisos: _permisos));
+      case 12:
+        return ConTemaAlumVid(child: ComprasModulo(permisos: _permisos));
+      case 13:
+        return ConTemaAlumVid(child: FlotaModulo(permisos: _permisos));
+      case 10:
+        return ConTemaAlumVid(child: AjustesModulo(permisos: _permisos));
+      case 11:
+        return const ConTemaAlumVid(child: NotificacionesModulo());
+      case 9:
+        return ConTemaAlumVid(child: ProveedoresModulo(permisos: _permisos));
       case 8:
         return ConTemaAlumVid(child: DashboardsModulo(user: _currentUser));
       case 0:

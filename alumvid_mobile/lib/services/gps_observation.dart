@@ -15,7 +15,7 @@ class GpsObservation {
         age < const Duration(seconds: -5)) {
       return 'Ubicacion desactualizada. Esperando una lectura GPS reciente.';
     }
-    if (!p.accuracy.isFinite || p.accuracy < 0 || p.accuracy > 100) {
+    if (!p.accuracy.isFinite || p.accuracy <= 0 || p.accuracy > 100) {
       return 'Baja precision GPS. Busca un lugar con mejor senal.';
     }
     return null;

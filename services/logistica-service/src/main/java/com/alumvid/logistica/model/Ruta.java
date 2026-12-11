@@ -48,6 +48,11 @@ public class Ruta {
     @Column(name = "fecha_fin")
     private LocalDateTime fechaFin;
 
+    @Column(name="return_pending",nullable=false)
+    private boolean returnPending;
+    @Column(name="return_confirmed_at")
+    private LocalDateTime returnConfirmedAt;
+
     @Column(columnDefinition = "TEXT")
     private String comentarios;
 

@@ -43,7 +43,8 @@ class PedidosIntegrationTest {
     PedidosApi.Line cut(UUID id,String qty,String extent){return new PedidosApi.Line(id,d(qty),d(extent),null,null,d("0"),d("12"));}
     UUID create(List<PedidosApi.Line> lines,boolean delivery){var result=service.create(new PedidosApi.Create(UUID.randomUUID(),"Cliente prueba",delivery?PedidosApi.Delivery.ENTREGA:PedidosApi.Delivery.RETIRO,delivery?"Calle y referencia":"","Persona opcional","",lines),SELLER);return id(result);}
     UUID id(Map<String,Object> data){return UUID.fromString(((Map<?,?>)data.get("order")).get("id").toString());}
-    Map<String,Object> act(UUID id,String name){if(name.equals("prepare")&&state(id).equals("POR_PREPARAR"))act(id,"start-preparation");return service.action(id,name,new PedidosApi.Action(UUID.randomUUID(),"Motivo de prueba"),ADMIN);}
+    PedidosApi.Action measured(UUID id,PedidosApi.Action a){var cuts=service.preparationPreview(id,a,ADMIN);var measured=cuts.stream().map(c->{BigDecimal extent=new BigDecimal(c.get("expectedExtent").toString());return new PedidosApi.RemnantMeasurement((UUID)c.get("allocationId"),extent.signum()==0,extent.signum()==0?null:extent,extent.signum()==0||c.get("heightCm")==null?null:new BigDecimal(c.get("heightCm").toString()));}).toList();return new PedidosApi.Action(a.requestId(),a.reason(),a.lines(),a.receiverName(),measured);}
+    Map<String,Object> act(UUID id,String name){if(name.equals("prepare")&&state(id).equals("POR_PREPARAR"))act(id,"start-preparation");var action=new PedidosApi.Action(UUID.randomUUID(),"Motivo de prueba");if(name.equals("prepare"))action=measured(id,action);return service.action(id,name,action,ADMIN);}
     String state(UUID id){return ((Map<?,?>)service.get(id).get("order")).get("state").toString();}
     long count(String table){return db.queryForObject("SELECT count(*) FROM "+table,Long.class);}
     @Test void consultationDoesNotCreateOrdersOrReserveAnything(){UUID p=product("5");long orders=count("pedidos.sale_order"),reservations=count("inventario.stock_reservation");assertEquals(true,service.availability(List.of(line(p,"2"))).get("available"));assertEquals(orders,count("pedidos.sale_order"));assertEquals(reservations,count("inventario.stock_reservation"));}
@@ -67,7 +68,7 @@ class PedidosIntegrationTest {
     @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
     void concurrentOrdersCannotReserveSameMaterial() throws Exception {UUID p=product("1"),a=create(List.of(line(p,"1")),false),b=create(List.of(line(p,"1")),false);var pool=Executors.newFixedThreadPool(2);try{List<Callable<Map<String,Object>>> tasks=List.of(()->act(a,"confirm"),()->act(b,"confirm"));var futures=pool.invokeAll(tasks);for(var f:futures)f.get();assertEquals(1,db.queryForObject("SELECT count(*) FROM inventario.stock_reservation WHERE product_id=? AND state='ACTIVA'",Integer.class,p));assertEquals(Set.of("POR_PREPARAR","PENDIENTE_MATERIAL"),Set.of(state(a),state(b)));}finally{pool.shutdownNow();}}
     UUID lineId(UUID order) {return db.queryForObject("SELECT id FROM pedidos.order_line WHERE order_id=? ORDER BY position LIMIT 1",UUID.class,order);}
-    Map<String,Object> batch(UUID order,String action,String quantity) {if(action.equals("prepare")&&state(order).equals("POR_PREPARAR"))act(order,"start-preparation");return service.action(order,action,new PedidosApi.Action(UUID.randomUUID(),"Lote de prueba",List.of(new PedidosApi.BatchLine(lineId(order),d(quantity))),"Receptor de este lote"),ADMIN);}
+    Map<String,Object> batch(UUID order,String action,String quantity) {if(action.equals("prepare")&&state(order).equals("POR_PREPARAR"))act(order,"start-preparation");var request=new PedidosApi.Action(UUID.randomUUID(),"Lote de prueba",List.of(new PedidosApi.BatchLine(lineId(order),d(quantity))),"Receptor de este lote");return service.action(order,action,action.equals("prepare")?measured(order,request):request,ADMIN);}
     void due(UUID order) {db.update("UPDATE pedidos.sale_order SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 minute' WHERE id=?",order);}
     @Test void partialPickupRenewsDeadlineAndPreservesRemainingReservation() {
         UUID p=product("5"),order=create(List.of(line(p,"5")),false);
@@ -275,4 +276,36 @@ class PedidosIntegrationTest {
         assertEquals(403,assertThrows(PedidosError.class,()->service.dispatchForShipment(UUID.randomUUID(),new PedidosApi.Action(UUID.randomUUID(),"QA"),driver,driver.id())).status);
     }
 
+    @Test void dispatchedOrderCannotBeCancelledEvenWhenDelayed() {
+        UUID p=product("4"),o=create(List.of(line(p,"2")),true);act(o,"prepare");act(o,"dispatch");
+        assertEquals(false,service.get(o).get("canCancel"));
+        assertEquals(409,assertThrows(PedidosError.class,()->act(o,"cancel")).status);
+        act(o,"delay");assertEquals("RETRASADO",state(o));
+        assertEquals(409,assertThrows(PedidosError.class,()->act(o,"cancel")).status);
+        eq("2",db.queryForObject("SELECT stock FROM inventario.product WHERE id=?",BigDecimal.class,p));
+        eq("2",db.queryForObject("SELECT SUM(dispatched_quantity) FROM pedidos.fulfillment_item WHERE order_id=?",BigDecimal.class,o));
+    }
+    @Test void cancelledReturnPendingShipmentDoesNotAllowCancellingTheOrder() {
+        UUID p=product("3"),o=create(List.of(line(p,"2")),true);act(o,"prepare");UUID shipment=link(o,"1");cancelShipment(shipment);
+        assertEquals(false,service.get(o).get("canCancel"));assertEquals(409,assertThrows(PedidosError.class,()->act(o,"cancel")).status);
+        shipping.receive(shipment,new PedidosApi.Action(UUID.randomUUID(),"Material recibido"),ADMIN);
+        assertEquals(true,service.get(o).get("canCancel"));act(o,"cancel");eq("3",db.queryForObject("SELECT stock FROM inventario.product WHERE id=?",BigDecimal.class,p));
+    }
+    @Test void pickupScheduleIsIdempotentAndDoesNotRenewReservation() {
+        UUID p=product("2"),o=create(List.of(line(p,"1")),false);Object before=db.queryForObject("SELECT expires_at FROM pedidos.sale_order WHERE id=?",Object.class,o);
+        var request=new PedidosApi.PickupSchedule(UUID.randomUUID(),java.time.OffsetDateTime.now().plusHours(2),"Acuerdo de retiro");service.schedulePickup(o,request,SELLER);service.schedulePickup(o,request,SELLER);
+        assertEquals(before,db.queryForObject("SELECT expires_at FROM pedidos.sale_order WHERE id=?",Object.class,o));assertEquals(1,db.queryForObject("SELECT count(*) FROM pedidos.order_event WHERE order_id=? AND action='RETIRO_PROGRAMADO'",Integer.class,o));
+        assertEquals(400,assertThrows(PedidosError.class,()->service.schedulePickup(o,new PedidosApi.PickupSchedule(UUID.randomUUID(),java.time.OffsetDateTime.now().plusHours(80),"Fuera de plazo"),SELLER)).status);
+    }
+    @Test void pendingPickupListRequiresPhysicalReadyBalance() {
+        UUID p=product("4"),pickup=create(List.of(line(p,"2")),false),delivery=create(List.of(line(p,"1")),true);
+        assertEquals(0L,service.list("POR_RETIRAR","",0,25).get("total"));act(pickup,"prepare");act(delivery,"prepare");assertEquals(1L,service.list("POR_RETIRAR","",0,25).get("total"));batch(pickup,"deliver","1");assertEquals(1L,service.list("POR_RETIRAR","",0,25).get("total"));act(pickup,"deliver");assertEquals(0L,service.list("POR_RETIRAR","",0,25).get("total"));
+    }
+    @Test void expectedReceiverAndPickupAreStoredWithoutChangingLegacySerialization() throws Exception {
+        UUID p=product("2");var legacy=new PedidosApi.Create(UUID.randomUUID(),"Cliente",PedidosApi.Delivery.RETIRO,"","Persona","",List.of(line(p,"1")));
+        String encoded=new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsString(legacy);assertFalse(encoded.contains("receiverPhone"));assertFalse(encoded.contains("pickupAt"));
+        var input=new PedidosApi.Create(UUID.randomUUID(),"Cliente",PedidosApi.Delivery.RETIRO,"","Receptor previsto","",List.of(line(p,"1")),null,true,"",null,null,"02 234 5678","1710034065",java.time.OffsetDateTime.now().plusHours(3),null);
+        var created=service.create(input,SELLER);var order=(Map<?,?>)created.get("order");assertEquals("022345678",order.get("receiver_phone"));assertEquals("1710034065",order.get("receiver_identification"));assertNotNull(order.get("pickup_at"));
+    }
+    @Test void measuredPreparationIsRequiredAndWrongDimensionsDoNotConsumeStock(){UUID p=material(false),source=piece(p,"6.4",false);UUID order=create(List.of(cut(p,"1","2")),false);act(order,"confirm");act(order,"start-preparation");var action=new PedidosApi.Action(UUID.randomUUID(),"Medir antes de listo");assertEquals(400,assertThrows(PedidosError.class,()->service.action(order,"prepare",action,WAREHOUSE)).status);eq("1",db.queryForObject("SELECT stock FROM inventario.product WHERE id=?",BigDecimal.class,p));assertEquals(0,db.queryForObject("SELECT count(*) FROM pedidos.material_cut WHERE order_id=?",Integer.class,order));var allocation=(UUID)service.preparationPreview(order,action,ADMIN).getFirst().get("allocationId");var wrong=new PedidosApi.Action(UUID.randomUUID(),"Medida incorrecta",null,null,List.of(new PedidosApi.RemnantMeasurement(allocation,false,d("4"),null)));assertEquals(409,assertThrows(PedidosError.class,()->service.action(order,"prepare",wrong,WAREHOUSE)).status);act(order,"prepare");assertEquals("LISTO",state(order));eq("4.4",db.queryForObject("SELECT remaining_measure FROM pedidos.material_cut WHERE order_id=?",BigDecimal.class,order));}
 }

@@ -1,3 +1,4 @@
+import 'medir_sobrantes.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -33,6 +34,51 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
   List<Map<String, dynamic>> _lista(String k) => ((_d![k] as List?) ?? const [])
       .map((e) => Map<String, dynamic>.from(e as Map))
       .toList();
+
+  Future<void> _programarRetiro() async {
+    final expiry = aFecha(_o['expires_at']);
+    if (expiry == null) return;
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: expiry.toLocal(),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
+    );
+    if (time == null || !mounted) return;
+    final chosen = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+    );
+    if (chosen.isBefore(now) || chosen.isAfter(expiry)) {
+      avisoError(
+        context,
+        'Selecciona una fecha anterior al vencimiento y posterior a ahora',
+      );
+      return;
+    }
+    setState(() => _ocupado = true);
+    try {
+      await Api.post('/api/pedidos/orders/${widget.pedidoId}/schedule-pickup', {
+        'requestId': Api.nuevoId(),
+        'pickupAt': chosen.toUtc().toIso8601String(),
+        'reason': 'Fecha de retiro acordada con el cliente',
+      });
+      await _cargar();
+    } catch (e) {
+      if (mounted) avisoError(context, e);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
 
   @override
   void initState() {
@@ -114,12 +160,34 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
     )) {
       return;
     }
+    List<Map<String, dynamic>>? measurements;
+    try {
+      final cuts =
+          await Api.post(
+                '/api/pedidos/orders/${widget.pedidoId}/preparation-preview',
+                {
+                  'requestId': Api.nuevoId(),
+                  'reason': 'Vista previa de preparacion',
+                  'lines': ?lineas,
+                },
+              )
+              as List;
+      if (!mounted) return;
+      if (cuts.isNotEmpty) {
+        measurements = await medirSobrantes(context, cuts);
+        if (measurements == null) return;
+      }
+    } catch (e) {
+      if (mounted) avisoError(context, e);
+      return;
+    }
     await _ejecutar(
       () => Api.accionPedido(
         widget.pedidoId,
         'prepare',
         motivo: 'Pedido listo en bodega',
         lineas: lineas,
+        sobrantes: measurements,
       ),
       'Material preparado',
     );
@@ -132,25 +200,51 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
         if ((listos['${l['id']}'] ?? 0) > 0) l: listos['${l['id']}']!,
     };
     if (disponibles.isEmpty) return;
-    final recibe = TextEditingController(text: aTexto(_o['receiver_name']));
+    final recibe = TextEditingController();
+    final phone = TextEditingController(),
+        identification = TextEditingController();
     final lineas = await _elegirCantidades(
       'Entregar en local',
       disponibles,
       'Cantidad que retira',
-      extra: TextField(
-        controller: recibe,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Quién retira'),
+      extra: Column(
+        children: [
+          TextField(
+            controller: recibe,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Quien retira realmente *',
+            ),
+          ),
+          TextField(
+            controller: phone,
+            maxLength: 40,
+            decoration: const InputDecoration(labelText: 'Telefono (opcional)'),
+          ),
+          TextField(
+            controller: identification,
+            maxLength: 40,
+            decoration: const InputDecoration(
+              labelText: 'Identificacion (opcional)',
+            ),
+          ),
+        ],
       ),
     );
     if (lineas == null) return;
+    if (recibe.text.trim().isEmpty) {
+      if (mounted) avisoError(context, 'Indica quien recibe realmente');
+      return;
+    }
     await _ejecutar(
       () => Api.accionPedido(
         widget.pedidoId,
         'deliver',
         motivo: 'Retiro en local',
         lineas: lineas,
-        recibe: recibe.text.trim().isEmpty ? null : recibe.text.trim(),
+        recibe: recibe.text.trim(),
+        telefonoReceptor: phone.text.trim(),
+        identificacionReceptor: identification.text.trim(),
       ),
       'Entrega registrada',
     );
@@ -383,6 +477,30 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
               aTexto(o['receiver_name']),
               icono: Icons.person_outline,
             ),
+            if (aTexto(o['receiver_phone']).isNotEmpty)
+              DatoFila(
+                'Telefono previsto',
+                aTexto(o['receiver_phone']),
+                icono: Icons.phone_outlined,
+              ),
+            if (aTexto(o['receiver_identification']).isNotEmpty)
+              DatoFila(
+                'Cedula prevista',
+                aTexto(o['receiver_identification']),
+                icono: Icons.badge_outlined,
+              ),
+            if (o['pickup_at'] != null)
+              DatoFila(
+                'Retiro previsto',
+                fmtFecha(aFecha(o['pickup_at'])),
+                icono: Icons.event_available,
+              ),
+            if (aTexto(o['delivery_reference']).isNotEmpty)
+              DatoFila(
+                'Referencia de entrega',
+                aTexto(o['delivery_reference']),
+                icono: Icons.place_outlined,
+              ),
             if (aTexto(o['external_invoice_reference']).isNotEmpty)
               DatoFila(
                 'Factura',
@@ -766,6 +884,23 @@ class _PedidoDetalleState extends State<PedidoDetalle> {
       );
     }
     if (p.vende &&
+        !_cerrados.contains(estado) &&
+        _o['delivery_mode'] == 'RETIRO' &&
+        _o['expires_at'] != null &&
+        aFecha(_o['expires_at'])!.isAfter(DateTime.now())) {
+      menu.add(
+        PopupMenuItem(
+          value: _programarRetiro,
+          child: const Text('Programar retiro en bodega'),
+        ),
+      );
+    }
+    if (p.vende &&
+        estado != 'EN_REPARTO' &&
+        (_d?['canCancel'] as bool? ??
+            !_lista(
+              'fulfillments',
+            ).any((f) => aNum(f['dispatched_quantity']) > 0)) &&
         {
           'BORRADOR',
           'PENDIENTE_MATERIAL',

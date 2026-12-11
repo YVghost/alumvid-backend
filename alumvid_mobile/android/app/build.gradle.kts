@@ -10,6 +10,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// CI and local builds without the private configuration keep push disabled.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val signingProperties = Properties()
 val signingFile = rootProject.file("key.properties")
 if (signingFile.exists()) signingProperties.load(FileInputStream(signingFile))
@@ -65,6 +70,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (signingFile.exists()) signingConfig = signingConfigs.getByName("production")
+        }
         release {
             // Release uses only the private production signing configuration.
             signingConfig = if (signingFile.exists()) signingConfigs.getByName("production") else null

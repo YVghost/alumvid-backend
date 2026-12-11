@@ -51,7 +51,7 @@ class PostgisSchemaIntegrationTest {
     @Test void freshDatabaseInstallsPublicAndSupportsSpatialJpa() throws Exception {
         String db=database();
         try(var context=application(db,null,true)) {
-            assertEquals("public",extensionSchema(db));assertEquals("3",version(db));
+            assertEquals("public",extensionSchema(db));assertEquals("4",version(db));
             exerciseSpatialIo(context,db,"public");
         }
     }
@@ -83,7 +83,7 @@ class PostgisSchemaIntegrationTest {
         String constraints=scalar(db,"SELECT string_agg(oid::text,',' ORDER BY oid) FROM pg_constraint WHERE conrelid IN ('logistica.pedidos'::regclass,'logistica.despachos'::regclass)");
         String before=scalar(db,"SELECT encode(logistica.ST_AsEWKB(coordenada_entrega),'hex') FROM logistica.despachos WHERE id='"+despacho+"'");
         try(var context=application(db,null,true)) {
-            assertEquals("logistica",extensionSchema(db));assertEquals("3",version(db));
+            assertEquals("logistica",extensionSchema(db));assertEquals("4",version(db));
             assertEquals(functionsBefore,scalar(db,"SELECT md5(string_agg(p.oid::text,',' ORDER BY p.oid)) FROM pg_proc p JOIN pg_depend d ON d.classid='pg_proc'::regclass AND d.objid=p.oid WHERE d.deptype='e' AND d.refobjid=(SELECT oid FROM pg_extension WHERE extname='postgis')"));
             assertEquals(extensionOid,scalar(db,"SELECT oid FROM pg_extension WHERE extname='postgis'"));
             assertEquals(indexOids,scalar(db,"SELECT string_agg(indexrelid::text,',' ORDER BY indexrelid) FROM pg_index WHERE indrelid IN ('logistica.pedidos'::regclass,'logistica.despachos'::regclass)"));

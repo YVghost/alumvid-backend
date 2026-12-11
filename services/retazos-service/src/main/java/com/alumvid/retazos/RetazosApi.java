@@ -83,6 +83,9 @@ class RetazosApi {
         BigDecimal full=f.kind().equals("ALUMINIO")?f.fullLengthM():f.fullWidthCm();
         return repository.db().queryForList("SELECT id,length_m AS \"lengthM\",width_cm AS \"widthCm\",height_cm AS \"heightCm\",location FROM retazos.piece WHERE product_id=? AND state='DISPONIBLE' AND NOT EXISTS(SELECT 1 FROM inventario.stock_reservation r WHERE r.piece_id=retazos.piece.id AND r.state='ACTIVA') AND "+column+">=? ORDER BY ("+column+"=?),"+column+",created_at,id LIMIT 100",id,extent,full);
     }
+    @GetMapping("/products/{id}/operations/request/{requestId}") Map<String,Object> operationByRequest(@PathVariable UUID id,@PathVariable UUID requestId){
+        repository.product(id,false);var rows=repository.db().queryForList("SELECT action,reason,result::text AS payload FROM retazos.operation WHERE product_id=? AND request_id=?",id,requestId);if(rows.isEmpty())throw new RetazosError(404,"Operacion no encontrada");var row=rows.getFirst();try{return RetazosRepository.map("action",row.get("action"),"reason",row.get("reason"),"result",new com.fasterxml.jackson.databind.ObjectMapper().readValue(row.get("payload").toString(),Map.class));}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}
+    }
     @GetMapping("/products/{id}/operations") Map<String,Object> history(@PathVariable UUID id,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
         page(page,size);repository.format(id);
         var items=repository.db().queryForList("SELECT id,request_id AS \"requestId\",action,actor_name AS \"actorName\",reason,result->>'stockBefore' AS \"stockBefore\",result->>'stockAfter' AS \"stockAfter\",result->>'inventoryDelta' AS \"inventoryDelta\",created_at AS \"createdAt\" FROM retazos.operation WHERE product_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",id,size,(long)page*size);

@@ -1,3 +1,4 @@
+import 'push_service.dart';
 import 'dart:async';
 import '../shared/gateway_client.dart';
 import '../shared/endpoint_config.dart';
@@ -229,6 +230,7 @@ class ApiService {
   }
 
   static Future<void> logout() async {
+    await PushService.disable();
     try {
       final apiBase = await getApiBase();
       final url = Uri.parse('$apiBase/auth/logout');

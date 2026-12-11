@@ -196,13 +196,25 @@ void main() {
               await tester.tap(find.byTooltip('Menú'));
               await _esperar(tester);
             }
-            // Con el menú compacto (solo íconos) el nombre está en el tooltip.
-            final porTexto = find.text(modulo);
-            await tester.tap(
-              porTexto.evaluate().isNotEmpty
-                  ? porTexto.last
-                  : find.byTooltip(modulo).last,
-            );
+            // The module list can scroll as independent domains are added.
+            final nav = find
+                .descendant(
+                  of: find.byKey(const ValueKey('admin-navigation')),
+                  matching: find.byType(Scrollable),
+                )
+                .first;
+            tester.state<ScrollableState>(nav).position.jumpTo(0);
+            await tester.pump();
+            final target = find.byKey(ValueKey('nav-$modulo'));
+            final position=tester.state<ScrollableState>(nav).position;
+            for(double offset=0;target.evaluate().isEmpty && offset<=position.maxScrollExtent+80;offset+=80){
+              position.jumpTo(offset.clamp(0,position.maxScrollExtent));
+              await tester.pump();
+            }
+            expect(target,findsOneWidget,reason:'Navigation item: $modulo');
+            await tester.ensureVisible(target);
+            await tester.pump();
+            await tester.tap(target);
             await _esperar(tester);
             expect(tester.takeException(), isNull, reason: modulo);
           }

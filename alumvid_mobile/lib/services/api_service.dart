@@ -1,3 +1,5 @@
+import 'gps_tracking_service.dart';
+import 'package:alumvid_admin_web/services/push_service.dart';
 import 'package:alumvid_admin_web/shared/gateway_client.dart';
 import 'package:alumvid_admin_web/shared/endpoint_config.dart';
 import 'package:alumvid_admin_web/shared/token_storage.dart';
@@ -473,6 +475,9 @@ class ApiService {
     required double latitud,
     required double longitud,
     String? comentarios,
+    String? receiverName,
+    String? receiverPhone,
+    String? receiverIdentification,
   }) async {
     final token = await getToken();
     final url = Uri.parse(
@@ -487,6 +492,9 @@ class ApiService {
       body: jsonEncode({
         'fotoPodUrl': fotoPodUrl,
         'firmaUrl': firmaUrl,
+        'receiverName': receiverName,
+        'receiverPhone': receiverPhone,
+        'receiverIdentification': receiverIdentification,
         'latitud': latitud,
         'longitud': longitud,
         'comentarios':
@@ -571,6 +579,8 @@ class ApiService {
   }
 
   static Future<void> logout() async {
+    await GpsTrackingService.stop();
+    await PushService.disable();
     final prefs = await SharedPreferences.getInstance();
     final token = await getToken();
     try {

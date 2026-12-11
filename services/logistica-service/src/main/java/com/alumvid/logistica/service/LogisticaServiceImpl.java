@@ -53,6 +53,8 @@ public class LogisticaServiceImpl implements LogisticaService {
     private final PedidosClient pedidosClient;
     private final AuthClient authClient;
     private final ObjectMapper json;
+    private final WarehouseReturn returnFence;
+    private final FleetCheck fleetCheck;
 
     // =====================================================================
     // Utilidades
@@ -80,9 +82,9 @@ public class LogisticaServiceImpl implements LogisticaService {
 
     /** Un chofer está ocupado si tiene una ruta en curso (distinta de la indicada) con paradas por atender. */
     private boolean ocupado(UUID choferId, UUID excluirRuta) {
-        return rutaRepository.findByChoferIdAndEstadoIn(choferId, List.of(EstadoRuta.EN_CURSO)).stream()
+        return rutaRepository.findByChoferIdAndEstadoIn(choferId, List.of(EstadoRuta.EN_CURSO,EstadoRuta.CANCELADA)).stream()
                 .filter(r -> !r.getId().equals(excluirRuta))
-                .anyMatch(r -> r.getParadas().stream().anyMatch(d -> !FINALES.contains(d.getEstado())));
+                .anyMatch(r -> r.isReturnPending() || r.getEstado()==EstadoRuta.EN_CURSO && r.getParadas().stream().anyMatch(d -> !FINALES.contains(d.getEstado())));
     }
 
     /**
@@ -190,6 +192,8 @@ public class LogisticaServiceImpl implements LogisticaService {
         if (ruta == null || ruta.getEstado() != EstadoRuta.EN_CURSO) return;
         var paradas = ruta.getParadas();
         if (paradas.isEmpty() || !paradas.stream().allMatch(d -> FINALES.contains(d.getEstado()))) return;
+        if (!returnFence.allows(ruta.getId())) {ruta.setReturnPending(true);rutaRepository.save(ruta);return;}
+        ruta.setReturnPending(false);if(returnFence.required)ruta.setReturnConfirmedAt(LocalDateTime.now());
         for (Despacho d : paradas) {
             if (d.getEstado() == EstadoDespacho.CANCELADA) {
                 // El material salió con el chofer y no se entregó: bodega debe recibirlo.
@@ -446,6 +450,7 @@ public class LogisticaServiceImpl implements LogisticaService {
         Ruta ruta = ruta(rutaId);
         exigirPendiente(ruta, "iniciar");
         if (ruta.getChofer() == null) throw conflicto("Asigna un chofer antes de iniciar la ruta");
+        fleetCheck.verify(rutaId,ruta.getChofer().getId());
         if (ruta.getParadas().stream().noneMatch(d -> d.getEstado() == EstadoDespacho.PENDIENTE)) {
             throw conflicto("La ruta no tiene paradas pendientes");
         }
@@ -485,10 +490,11 @@ public class LogisticaServiceImpl implements LogisticaService {
             d.setComentarios(texto);
             d.getPedido().setEstado(EstadoPedido.CANCELADO);
         }
+        ruta.setReturnPending(salio&&returnFence.required);
         ruta.setEstado(EstadoRuta.CANCELADA);
         ruta.setFechaFin(LocalDateTime.now());
         ruta.setComentarios(ruta.getComentarios() == null ? "Cancelada: " + texto : ruta.getComentarios() + " · Cancelada: " + texto);
-        if (ruta.getChofer() != null && !ocupado(ruta.getChofer().getId(), ruta.getId())) {
+        if (!ruta.isReturnPending() && ruta.getChofer() != null && !ocupado(ruta.getChofer().getId(), ruta.getId())) {
             ruta.getChofer().setEstadoDisponibilidad(EstadoChofer.DISPONIBLE);
             choferRepository.save(ruta.getChofer());
         }
@@ -504,11 +510,19 @@ public class LogisticaServiceImpl implements LogisticaService {
     @Transactional
     public RutaResponse completarRutaConsolidada(UUID rutaId) {
         Ruta ruta = ruta(rutaId);
+        if(ruta.getEstado()==EstadoRuta.CANCELADA&&ruta.isReturnPending()){
+            if(!returnFence.allows(rutaId))throw conflicto("Se requiere GPS reciente dentro de bodega para confirmar el retorno");
+            ruta.setReturnPending(false);ruta.setReturnConfirmedAt(LocalDateTime.now());rutaRepository.save(ruta);
+            if(ruta.getChofer()!=null&&!ocupado(ruta.getChofer().getId(),rutaId)){ruta.getChofer().setEstadoDisponibilidad(EstadoChofer.DISPONIBLE);choferRepository.save(ruta.getChofer());}
+            notificarActualizacionTablero();return mapearARutaResponse(ruta);
+        }
+
         if (ruta.getEstado() != EstadoRuta.EN_CURSO) throw conflicto("Solo se completa una ruta en curso");
         if (!ruta.getParadas().stream().allMatch(d -> FINALES.contains(d.getEstado()))) {
             throw conflicto("Aún hay paradas por atender; márcalas como entregadas o no entregadas, o cancela la ruta");
         }
         cerrarRutaSiTermino(ruta);
+        if(ruta.getEstado()!=EstadoRuta.COMPLETADA)throw conflicto("Confirma el regreso con GPS reciente dentro de la geocerca de bodega; revisa su configuracion");
         return mapearARutaResponse(ruta);
     }
 
@@ -607,6 +621,7 @@ public class LogisticaServiceImpl implements LogisticaService {
         if (otraEnCurso) {
             throw conflicto("Ya tienes una parada en curso. Entrégala o márcala como no entregada antes de iniciar otra.");
         }
+        if(ruta!=null&&ruta.getEstado()==EstadoRuta.PENDIENTE)fleetCheck.verify(ruta.getId(),chofer.getId());
         commercialBridge.lock(despachoId, true);
         despacho.setEstado(EstadoDespacho.EN_CURSO);
         despacho.setFechaInicioRuta(LocalDateTime.now());
@@ -678,6 +693,12 @@ public class LogisticaServiceImpl implements LogisticaService {
         Point puntoEntrega = GeometryUtil.crearPunto(request.getLatitud(), request.getLongitud());
         despacho.setCoordenadaEntrega(puntoEntrega);
         despacho.setFotoPodUrl(request.getFotoPodUrl());
+        if(request.getReceiverName()!=null&&!request.getReceiverName().isBlank()){
+            String phone=request.getReceiverPhone()==null?"":request.getReceiverPhone().trim(),identification=request.getReceiverIdentification()==null?"":request.getReceiverIdentification().trim();
+            try{com.alumvid.logistica.validation.IdentificacionEcuador.telefono(phone);}catch(IllegalArgumentException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Telefono de receptor invalido");}
+            if(!identification.isBlank()&&!com.alumvid.logistica.validation.IdentificacionEcuador.analizar(identification).valida())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Identificacion de receptor invalida");
+            jdbcTemplate.update("INSERT INTO logistica.delivery_receiver(dispatch_id,name,phone,identification,actor_id) VALUES (?,?,?,?,?) ON CONFLICT(dispatch_id) DO NOTHING",despachoId,request.getReceiverName().trim(),phone,identification,Sesion.actor().id());
+        }
         despacho.setFirmaUrl(request.getFirmaUrl());
         despacho.setFechaEntrega(LocalDateTime.now());
         despacho.setComentarios(request.getComentarios());
@@ -896,6 +917,7 @@ public class LogisticaServiceImpl implements LogisticaService {
         return RutaResponse.builder()
                 .id(r.getId())
                 .codigoRuta(r.getCodigoRuta())
+                .returnPending(r.isReturnPending()).returnConfirmedAt(r.getReturnConfirmedAt())
                 .choferId(r.getChofer() != null ? r.getChofer().getId() : null)
                 .choferNombre(r.getChofer() != null ? r.getChofer().getNombre() : null)
                 .choferTelefono(r.getChofer() != null ? r.getChofer().getTelefono() : null)

@@ -1,0 +1,11 @@
+# TEMPORARY opt-in for authorized testing. Omit this file after tests.
+# No host ports or Traefik edge exposure are added.
+services:
+  notificaciones-service:
+    networks: [private, test-egress]
+  logistica-service:
+    networks: [private, test-egress]
+networks:
+  test-egress:
+    driver: bridge
+    internal: false

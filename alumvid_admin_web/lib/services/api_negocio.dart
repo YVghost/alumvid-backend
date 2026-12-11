@@ -148,11 +148,17 @@ class Api {
     required String motivo,
     List<Map<String, dynamic>>? lineas,
     String? recibe,
+    String? telefonoReceptor,
+    String? identificacionReceptor,
+    List<Map<String,dynamic>>? sobrantes,
   }) => post('/api/pedidos/orders/$id/$accion', {
     'requestId': nuevoId(),
     'reason': motivo,
     'lines': ?lineas,
     'receiverName': ?recibe,
+    'receiverPhone': ?telefonoReceptor,
+    'receiverIdentification': ?identificacionReceptor,
+    'remnants': ?sobrantes,
   });
 
   static Future<dynamic> recibirDevolucion(String envioId, String motivo) =>
@@ -356,8 +362,10 @@ class Api {
     required String codigo,
     String descripcion = '',
     bool activo = true,
+    double? capacidad,
+    String? unidadCapacidad,
   }) {
-    final body = {'code': codigo, 'description': descripcion, 'active': activo};
+    final body = <String,dynamic>{'code': codigo, 'description': descripcion, 'active': activo, 'capacityValue':capacidad, 'capacityUnit':unidadCapacidad};
     return id == null
         ? post('/api/ubicaciones/spaces', body)
         : put('/api/ubicaciones/spaces/$id', body);

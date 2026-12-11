@@ -30,7 +30,37 @@ concurrency:
   group: production-images-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.modules.outputs.matrix }}
+      images: ${{ steps.modules.outputs.images }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: modules
+        shell: bash
+        run: |
+          python3 - <<'PYMODULES'
+          from pathlib import Path
+          import json, os, re, xml.etree.ElementTree as ET
+          modules=ET.parse('pom.xml').findall('.//{http://maven.apache.org/POM/4.0.0}module')
+          services=[]
+          images=[]
+          for entry in modules:
+              module=Path(entry.text)
+              name=module.name
+              if not re.fullmatch('[a-z][a-z0-9-]*-service',name) or not (module/'Dockerfile').is_file():
+                  raise SystemExit('Invalid deployable module: '+str(module))
+              services.append(name.removesuffix('-service'))
+              images.append(name)
+          services.append('admin-web')
+          images.append('admin-web')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('matrix='+json.dumps({'service':services})+'\n')
+              f.write('images='+' '.join(images)+'\n')
+          PYMODULES
   images:
+    needs: plan
     if: github.repository == 'YVghost/alumvid-backend' && (github.ref == 'refs/heads/feat/production-deployment' || github.ref == 'refs/heads/feat/alumvid-v2-improvements')
     runs-on: ubuntu-latest
     permissions:
@@ -39,8 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 2
-      matrix:
-        service: [usuarios, inventario, retazos, pedidos, ubicaciones, logistica, gateway, admin-web]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - id: names
@@ -100,11 +129,19 @@ jobs:
             API_BASE_URL=${{ inputs.api_base_url || 'https://api.mateovghost.com' }}
             WEB_BASE_URL=${{ inputs.web_base_url || 'https://app.mateovghost.com' }}
             WS_BASE_URL=${{ inputs.ws_base_url || 'wss://api.mateovghost.com' }}
+            FIREBASE_API_KEY=${{ vars.FIREBASE_API_KEY }}
+            FIREBASE_AUTH_DOMAIN=${{ vars.FIREBASE_AUTH_DOMAIN }}
+            FIREBASE_PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
+            FIREBASE_STORAGE_BUCKET=${{ vars.FIREBASE_STORAGE_BUCKET }}
+            FIREBASE_MESSAGING_SENDER_ID=${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+            FIREBASE_APP_ID=${{ vars.FIREBASE_APP_ID }}
+            FIREBASE_MEASUREMENT_ID=${{ vars.FIREBASE_MEASUREMENT_ID }}
+            FIREBASE_VAPID_PUBLIC_KEY=${{ vars.FIREBASE_VAPID_PUBLIC_KEY }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   verify-publication:
-    needs: images
+    needs: [plan, images]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     permissions:
@@ -116,18 +153,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Verify all eight images and report Coolify tag
+      - name: Verify complete image set and report Coolify tag
         env:
+          IMAGES: ${{ needs.plan.outputs.images }}
           REGISTRY: ghcr.io/yvghost/alumvid-backend
           IMAGE_TAG: sha-${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          for image in usuarios-service inventario-service retazos-service pedidos-service ubicaciones-service logistica-service gateway-service admin-web; do
+          for image in $IMAGES; do
             docker buildx imagetools inspect "$REGISTRY/$image:$IMAGE_TAG" >/dev/null
           done
           {
-            echo "## Eight images published and verified"
+            echo "## Complete image set published and verified"
             echo "IMAGE_REGISTRY=$REGISTRY"
             echo "IMAGE_TAG=$IMAGE_TAG"
             echo "Configure this tag in Coolify only after this job succeeds. No deployment was performed."

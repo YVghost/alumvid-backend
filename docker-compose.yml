@@ -80,6 +80,9 @@ services:
     container_name: alumvid-logistica
     restart: on-failure
     environment:
+      REQUIRE_WAREHOUSE_RETURN: ${REQUIRE_WAREHOUSE_RETURN:-true}
+      REQUIRE_ROUTE_VEHICLE: ${REQUIRE_ROUTE_VEHICLE:-true}
+      FLOTA_URL: http://flota-service:8090
       AUTH_URL: http://usuarios-service:8081
       PEDIDOS_URL: http://pedidos-service:8085
       DB_HOST: postgres-postgis
@@ -170,6 +173,137 @@ services:
       pedidos-service:
         condition: service_healthy
 
+  proveedores-service:
+    build:
+      context: ./services/proveedores-service
+    restart: on-failure
+    environment:
+      DB_HOST: postgres-postgis
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-alumvid_db}
+      DB_USER: ${DB_USER:-alumvid_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+    ports:
+      - "127.0.0.1:${PROVEEDORES_SERVICE_PORT:-8087}:8087"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+
+  ajustes-service:
+    build:
+      context: ./services/ajustes-service
+    restart: on-failure
+    environment:
+      DB_HOST: postgres-postgis
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-alumvid_db}
+      DB_USER: ${DB_USER:-alumvid_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+    ports:
+      - "127.0.0.1:${AJUSTES_SERVICE_PORT:-8089}:8089"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+
+  notificaciones-service:
+    build:
+      context: ./services/notificaciones-service
+    restart: on-failure
+    environment:
+      DB_HOST: postgres-postgis
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-alumvid_db}
+      DB_USER: ${DB_USER:-alumvid_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+    ports:
+      - "127.0.0.1:${NOTIFICACIONES_SERVICE_PORT:-8091}:8091"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+
+  reportes-service:
+    build:
+      context: ./services/reportes-service
+    restart: on-failure
+    environment:
+      DB_HOST: postgres-postgis
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-alumvid_db}
+      DB_USER: ${DB_USER:-alumvid_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+    ports:
+      - "127.0.0.1:${REPORTES_SERVICE_PORT:-8092}:8092"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+
+  compras-service:
+    build:
+      context: ./services/compras-service
+    restart: on-failure
+    environment:
+      DB_HOST: postgres-postgis
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-alumvid_db}
+      DB_USER: ${DB_USER:-alumvid_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      AUTH_URL: http://usuarios-service:8081
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+    ports:
+      - "127.0.0.1:${COMPRAS_SERVICE_PORT:-8088}:8088"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+
+  flota-service:
+    build:
+      context: ./services/flota-service
+    restart: on-failure
+    environment:
+      DB_HOST: postgres-postgis
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-alumvid_db}
+      DB_USER: ${DB_USER:-alumvid_admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      AUTH_URL: http://usuarios-service:8081
+      LOGISTICA_URL: http://logistica-service:8083
+      INVENTARIO_URL: http://inventario-service:8082
+      RETAZOS_URL: http://retazos-service:8084
+      PROVEEDORES_URL: http://proveedores-service:8087
+    ports:
+      - "127.0.0.1:${FLOTA_SERVICE_PORT:-8093}:8090"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      usuarios-service:
+        condition: service_healthy
+
   gateway-service:
     build:
       context: ./services/gateway-service
@@ -178,6 +312,12 @@ services:
     environment:
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       AUTH_SERVICE_URL: http://usuarios-service:8081
+      FLOTA_SERVICE_URL: http://flota-service:8090
+      COMPRAS_SERVICE_URL: http://compras-service:8088
+      REPORTES_SERVICE_URL: http://reportes-service:8092
+      NOTIFICACIONES_SERVICE_URL: http://notificaciones-service:8091
+      AJUSTES_SERVICE_URL: http://ajustes-service:8089
+      PROVEEDORES_SERVICE_URL: http://proveedores-service:8087
       INVENTARIO_SERVICE_URL: http://inventario-service:8082
       UBICACIONES_SERVICE_URL: http://ubicaciones-service:8086
       PEDIDOS_SERVICE_URL: http://pedidos-service:8085
@@ -205,6 +345,14 @@ services:
       target: development
       args:
         GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+        FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
+        FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:-}
+        FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+        FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-}
+        FIREBASE_MESSAGING_SENDER_ID: ${FIREBASE_MESSAGING_SENDER_ID:-}
+        FIREBASE_APP_ID: ${FIREBASE_APP_ID:-}
+        FIREBASE_MEASUREMENT_ID: ${FIREBASE_MEASUREMENT_ID:-}
+        FIREBASE_VAPID_PUBLIC_KEY: ${FIREBASE_VAPID_PUBLIC_KEY:-}
     container_name: alumvid-admin-web
     restart: on-failure
     ports:

@@ -39,7 +39,8 @@ class _ProductoFormState extends State<ProductoForm> {
       categoriasProducto.contains(widget.producto?.category)
       ? widget.producto!.category
       : 'VIDRIO';
-  late String _unidad = unidadesProducto.containsKey(widget.producto?.unit)
+  late final String _unidad =
+      unidadesProducto.containsKey(widget.producto?.unit)
       ? widget.producto!.unit
       : 'UNIDAD';
   late bool _activo = widget.producto?.active ?? true;
@@ -135,16 +136,15 @@ class _ProductoFormState extends State<ProductoForm> {
               onChanged: (v) => setState(() => _categoria = v ?? _categoria),
             ),
             gap,
-            DropdownButtonFormField<String>(
-              initialValue: _unidad,
-              decoration: const InputDecoration(labelText: 'Unidad de medida'),
-              items: [
-                for (final e in unidadesProducto.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: _editando
-                  ? null
-                  : (v) => setState(() => _unidad = v ?? _unidad),
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Registro por unidades fisicas',
+              ),
+              child: Text(
+                _editando && _unidad != 'UNIDAD'
+                    ? 'Referencia anterior: $_unidad / requiere conciliacion'
+                    : 'Piezas o articulos enteros; vidrio en cm y aluminio en m',
+              ),
             ),
             gap,
             TextFormField(

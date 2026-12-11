@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PlanningSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean AuthClient auth;
+    @MockitoBean org.springframework.jdbc.core.JdbcTemplate receiverJdbc;
     @MockitoBean LogisticaService service;
     @MockitoBean SimpMessagingTemplate messages;
     @MockitoBean com.alumvid.logistica.repository.DespachoRepository telemetryDispatches;

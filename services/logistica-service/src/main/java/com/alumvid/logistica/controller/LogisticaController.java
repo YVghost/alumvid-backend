@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LogisticaController {
 
     private final LogisticaService logisticaService;
+    private final org.springframework.jdbc.core.JdbcTemplate receiverJdbc;
     private final SimpMessagingTemplate messagingTemplate;
     private final com.alumvid.logistica.repository.DespachoRepository telemetryDispatches;
     private final Map<String, TelemetriaGpsPayload> ultimasUbicaciones = new ConcurrentHashMap<>();
@@ -161,6 +162,11 @@ public class LogisticaController {
         return logisticaService.cerrarEntrega(id, request);
     }
 
+    @GetMapping("/despachos/{id}/receptor")
+    public Object receptorReal(@PathVariable UUID id){
+        if(!Sesion.actor().can("ORDERS_READ")&&!Sesion.actor().can("ROUTE_READ_ALL"))Sesion.exigirPropietario(logisticaService.choferDeDespacho(id));
+        return receiverJdbc.queryForList("SELECT name,phone,identification,recorded_at FROM logistica.delivery_receiver WHERE dispatch_id=?",id);
+    }
     @GetMapping("/despachos/{id}/evidencia")
     public EvidenciaPodResponse obtenerEvidenciaPod(@PathVariable UUID id) {
         if(!Sesion.actor().can("ORDERS_READ") && !Sesion.actor().can("ROUTE_READ_ALL"))Sesion.exigirPropietario(logisticaService.choferDeDespacho(id));
@@ -189,7 +195,13 @@ public class LogisticaController {
 
     @GetMapping("/telemetria/activa")
     public Collection<TelemetriaGpsPayload> obtenerTelemetriaActiva() {
-        return ultimasUbicaciones.values();
+        var recent=receiverJdbc.query("SELECT DISTINCT ON(g.driver_id) g.driver_id,g.dispatch_id,c.nombre,g.latitude,g.longitude,g.speed_kmh,g.heading,g.observed_at FROM logistica.gps_observation g JOIN logistica.choferes c ON c.id=g.driver_id JOIN logistica.rutas r ON r.id=g.route_id WHERE (r.estado='EN_CURSO' OR r.return_pending) AND g.observed_at>=CURRENT_TIMESTAMP-interval '60 seconds' AND g.observed_at<=CURRENT_TIMESTAMP+interval '5 seconds' ORDER BY g.driver_id,g.observed_at DESC",(rs,n)->TelemetriaGpsPayload.builder().choferId(rs.getObject("driver_id",UUID.class)).despachoId(rs.getObject("dispatch_id",UUID.class)).choferNombre(rs.getString("nombre")).latitud(rs.getDouble("latitude")).longitud(rs.getDouble("longitude")).velocidadKmh(rs.getDouble("speed_kmh")).rumbo(rs.getDouble("heading")).timestamp(rs.getTimestamp("observed_at").getTime()).build());
+        var merged=new java.util.LinkedHashMap<UUID,TelemetriaGpsPayload>();
+        long now=System.currentTimeMillis();
+        ultimasUbicaciones.values().removeIf(p->p.getTimestamp()==null||p.getTimestamp()<now-60000||p.getTimestamp()>now+5000);
+        for(var p:ultimasUbicaciones.values())if(Boolean.TRUE.equals(receiverJdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM logistica.despachos d JOIN logistica.rutas r ON r.id=d.ruta_id WHERE d.id=? AND (r.estado='EN_CURSO' OR r.return_pending))",Boolean.class,p.getDespachoId())))merged.put(p.getChoferId(),p);
+        for(var p:recent){var old=merged.get(p.getChoferId());if(old==null||old.getTimestamp()<p.getTimestamp())merged.put(p.getChoferId(),p);}
+        return merged.values();
     }
 
     @PostMapping("/notificaciones/sesion-revocada")

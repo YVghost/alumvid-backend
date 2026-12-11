@@ -11,7 +11,10 @@ try:
     for extra in [[],["-f",str(ROOT/"compose.prod.build.yaml")]]:
         subprocess.run(base+extra+["config","--quiet"],env=env,cwd=ROOT,check=True)
         data=json.loads(subprocess.check_output(base+extra+["config","--format","json"],env=env,cwd=ROOT))
-        assert len(data["services"])==9
+        import xml.etree.ElementTree as ET
+        pom=ET.parse(ROOT/"pom.xml")
+        expected={m.text.split("/")[-1] for m in pom.findall(".//{http://maven.apache.org/POM/4.0.0}module")}|{"admin-web","postgres-postgis"}
+        assert set(data["services"])==expected, "Compose/Maven module mismatch"
         for name,service in data["services"].items():
             assert not service.get("ports"),f"Published port: {name}"
             assert "container_name" not in service

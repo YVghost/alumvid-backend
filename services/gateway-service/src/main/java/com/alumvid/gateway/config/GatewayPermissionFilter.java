@@ -42,6 +42,12 @@ public class GatewayPermissionFilter extends OncePerRequestFilter {
         if(grants==null)return false;
         if(path.startsWith("/api/admin/")||path.startsWith("/api/v1/admin/"))return grants.contains(path.endsWith("/audit")?"AUDIT_READ":"USERS_MANAGE");
         if(path.startsWith("/api/choferes"))return grants.contains("ROUTE_READ_ALL")||grants.contains("ROUTE_OWN_READ");
+        if(path.startsWith("/api/proveedores"))return grants.contains("SUPPLIERS_MANAGE")||(path.equals("/api/proveedores/directory")&&(grants.contains("STOCK_RECEIVE")||grants.contains("PURCHASES_CREATE")));
+        if(path.startsWith("/api/ajustes"))return grants.contains("STOCK_ADJUST")||grants.contains("STOCK_ADJUST_REQUEST");
+        if(path.startsWith("/api/notificaciones"))return true;
+        if(path.startsWith("/api/reportes"))return grants.contains("DASHBOARD_READ");
+        if(path.startsWith("/api/compras"))return grants.contains("PURCHASES_CREATE")||grants.contains("STOCK_RECEIVE");
+        if(path.startsWith("/api/flota"))return grants.stream().anyMatch(p->p.startsWith("ROUTE_"));
         if(path.startsWith("/api/products")||path.startsWith("/api/inventario"))return grants.contains("INVENTORY_READ");
         if(path.startsWith("/api/retazos"))return grants.contains("REMNANTS_READ");
         if(path.startsWith("/api/ubicaciones"))return grants.contains("INVENTORY_READ");

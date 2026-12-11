@@ -1,3 +1,4 @@
+import 'gps_historial.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -423,6 +424,7 @@ class _RutaDetalleState extends State<RutaDetalle> {
       appBar: AppBar(
         title: Text(tituloRuta(_r!)),
         actions: [
+            IconButton(tooltip:'Historial GPS',icon:const Icon(Icons.history),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GpsHistorial(rutaId:widget.rutaId)))),
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _cargar,
@@ -520,7 +522,7 @@ class _RutaDetalleState extends State<RutaDetalle> {
       );
     }
     if (widget.permisos.planificaRutas &&
-        _estado == 'EN_CURSO' &&
+        (_estado == 'EN_CURSO' || _r?['returnPending']==true) &&
         paradas.isNotEmpty &&
         paradas.every(
           (p) => {'ENTREGADO', 'CANCELADA'}.contains(p['estado']),

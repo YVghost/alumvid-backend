@@ -36,6 +36,23 @@ class OrderFulfillment {
         for(var e:result.entrySet())if(e.getValue()==null||e.getValue().signum()<=0)throw new PedidosError(400,"La cantidad debe ser positiva");
         return result;
     }
+    List<Map<String,Object>> preview(UUID order,PedidosApi.Action action){
+        var cuts=new ArrayList<Map<String,Object>>();var remaining=new HashMap<UUID,BigDecimal>();
+        for(var selected:selection(order,action,"prepare").entrySet()){
+            var line=db.queryForMap("SELECT * FROM pedidos.order_line WHERE id=?",selected.getKey());var p=planner.product(uuid(line.get("product_id")));
+            if(!Boolean.TRUE.equals(p.get("pieces_managed")))continue;
+            boolean alu="ALUMINIO".equals(p.get("kind"));BigDecimal need=selected.getValue();
+            if(need.compareTo(decimal(line.get("quantity")).subtract(decimal(line.get("prepared_quantity"))))>0)throw new PedidosError(409,"La cantidad supera lo pendiente");
+            for(var a:db.queryForList("SELECT * FROM pedidos.allocation WHERE order_id=? AND line_id=? AND state='ACTIVA' ORDER BY created_at,id",order,selected.getKey())){
+                if(need.signum()<=0)break;UUID pieceId=uuid(a.get("piece_id"));var piece=db.queryForMap("SELECT * FROM retazos.piece WHERE id=?",pieceId);
+                BigDecimal extent=remaining.getOrDefault(pieceId,decimal(piece.get(alu?"length_m":"width_cm")));
+                BigDecimal rest=extent.subtract(decimal(a.get("used_extent"))).subtract(decimal(a.get("waste_extent")));remaining.put(pieceId,rest);
+                cuts.add(map("allocationId",a.get("id"),"productName",line.get("product_name"),"kind",p.get("kind"),"expectedExtent",rest,"heightCm",piece.get("height_cm"),"sourcePieceId",pieceId));
+                need=need.subtract(decimal(a.get("quantity")));
+            }
+        }
+        return cuts;
+    }
     void prepare(UUID order,PedidosApi.Action action,AuthClient.Identity actor) {
         var selected=selection(order,action,"prepare");Set<UUID> changed=new TreeSet<>();
         Map<UUID,BigDecimal> before=new HashMap<>();
@@ -59,6 +76,15 @@ class OrderFulfillment {
                     BigDecimal used=decimal(a.get("used_extent")),waste=decimal(a.get("waste_extent"));
                     BigDecimal leftover=decimal(piece.get(aluminum?"length_m":"width_cm")).subtract(used).subtract(waste);
                     if(leftover.signum()<0)throw new PedidosError(409,"El corte supera la pieza reservada");
+                    var measurements=action.remnants()==null?List.<PedidosApi.RemnantMeasurement>of():action.remnants();
+                    var matching=measurements.stream().filter(m->m.allocationId().equals(a.get("id"))).toList();
+                    if(matching.size()!=1)throw new PedidosError(400,"Mide cada sobrante o indica que no existe antes de marcar listo");
+                    var measured=matching.getFirst();
+                    if(leftover.signum()==0){if(!measured.noRemainder()||measured.extent()!=null||measured.heightCm()!=null)throw new PedidosError(400,"Confirma explicitamente el corte sin sobrante");}
+                    else if(measured.noRemainder()||measured.extent()==null||measured.extent().compareTo(leftover)!=0||(!aluminum&&(measured.heightCm()==null||measured.heightCm().compareTo(decimal(piece.get("height_cm")))!=0))||(aluminum&&measured.heightCm()!=null))throw new PedidosError(409,"La medida real no coincide con el corte reservado; revisa el corte y solicita un ajuste si corresponde");
+                    BigDecimal factor=aluminum?BigDecimal.ONE:decimal(piece.get("height_cm"));
+                    BigDecimal sourceMeasure=decimal(piece.get(aluminum?"length_m":"width_cm")).multiply(factor);
+                    db.update("INSERT INTO pedidos.material_cut(id,order_id,allocation_id,product_id,source_piece_id,source_measure,used_measure,waste_measure,remaining_measure,measure_unit,from_remnant,no_remainder,measured_extent,measured_height_cm,actor_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),order,a.get("id"),product,source,sourceMeasure,used.multiply(factor),waste.multiply(factor),leftover.multiply(factor),aluminum?"m":"cm2",sourceMeasure.compareTo(reference(p))<0,measured.noRemainder(),measured.extent(),measured.heightCm(),actor.id());
                     location=piece.get("location").toString();
                     db.update("UPDATE retazos.piece SET state=? WHERE id=?",leftover.signum()>0?"TRANSFORMADO":"CONSUMIDO",source);
                     preparedPiece=insertPiece(product,source,aluminum?used:null,aluminum?null:used,(BigDecimal)piece.get("height_cm"),location,"PREPARADO");

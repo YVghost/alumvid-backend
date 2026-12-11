@@ -43,6 +43,10 @@ class PedidosService {
         if(r.deliveryMode()==PedidosApi.Delivery.ENTREGA&&text(r.deliveryAddress()).isEmpty())throw new PedidosError(400,"Indica la ubicacion de entrega");
         if((r.deliveryLatitude()==null)!=(r.deliveryLongitude()==null))throw new PedidosError(400,"La ubicacion de entrega requiere latitud y longitud");
         if(!Boolean.TRUE.equals(r.externallyConfirmed()))throw new PedidosError(400,"Solo se registran pedidos confirmados y pagados fuera del sistema");
+        String receiverPhone;try{receiverPhone=IdentificacionEcuador.telefono(r.receiverPhone());}catch(IllegalArgumentException e){throw new PedidosError(400,e.getMessage());}
+        String receiverId=text(r.receiverIdentification());if(!receiverId.isEmpty()&&(receiverId.length()!=10||!IdentificacionEcuador.analizar(receiverId).valida()))throw new PedidosError(400,"Cedula del receptor invalida");
+        if((!receiverPhone.isEmpty()||!receiverId.isEmpty())&&text(r.receiverName()).isEmpty())throw new PedidosError(400,"Indica el nombre del receptor previsto");
+        if(r.pickupAt()!=null){if(r.deliveryMode()!=PedidosApi.Delivery.RETIRO)throw new PedidosError(400,"La fecha de retiro solo aplica a retiro en bodega");validatePickup(r.pickupAt().toInstant(),clock.instant().plus(java.time.Duration.ofHours(72)));}
         UUID clientId=r.clientId();String clientName;
         if(clientId==null) {
             if(text(r.clientName()).isEmpty())throw new PedidosError(400,"Selecciona un cliente del catalogo");
@@ -56,6 +60,7 @@ class PedidosService {
         UUID id=UUID.randomUUID();db.update("INSERT INTO pedidos.sale_order(id,client_name,delivery_mode,delivery_address,receiver_name,notes,total,created_by) VALUES (?,?,?,?,?,?,?,?)",id,clientName,r.deliveryMode().name(),text(r.deliveryAddress()),text(r.receiverName()),text(r.notes()),total,actor.id());
         int i=0;for(var line:r.lines()) {var p=planner.product(line.productId());db.update("INSERT INTO pedidos.order_line(id,order_id,position,product_id,product_code,product_name,quantity,length_m,width_cm,height_cm,waste_extent,unit_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),id,i++,line.productId(),p.get("code"),p.get("name"),line.quantity(),line.lengthM(),line.widthCm(),line.heightCm(),line.wasteExtent()==null?BigDecimal.ZERO:line.wasteExtent(),line.unitPrice());}
         db.update("UPDATE pedidos.sale_order SET client_id=?,external_invoice_reference=?,externally_confirmed=TRUE,confirmed_at=?,expires_at=?,delivery_latitude=?,delivery_longitude=? WHERE id=?",clientId,text(r.externalInvoiceReference()),java.sql.Timestamp.from(clock.instant()),java.sql.Timestamp.from(clock.instant().plus(java.time.Duration.ofHours(72))),r.deliveryMode()==PedidosApi.Delivery.ENTREGA?r.deliveryLatitude():null,r.deliveryMode()==PedidosApi.Delivery.ENTREGA?r.deliveryLongitude():null,id);
+        db.update("UPDATE pedidos.sale_order SET receiver_phone=?,receiver_identification=?,pickup_at=?,delivery_reference=? WHERE id=?",receiverPhone,receiverId,r.pickupAt()==null?null:java.sql.Timestamp.from(r.pickupAt().toInstant()),r.deliveryMode()==PedidosApi.Delivery.ENTREGA?text(r.deliveryReference()):"",id);
         lockProducts(lines(id));reserve(id,lines(id),actor,"Pedido confirmado y pagado externamente");
         event(id,"CREADO","Pedido confirmado externamente; no se procesan cobros",actor,map("total",total,"currency","USD","clientId",clientId));return finish(r.requestId(),key,id);
     }
@@ -71,10 +76,28 @@ class PedidosService {
         }
         return get(id);
     }
-    public Map<String,Object> get(UUID id) {return map("order",order(id,false),"lines",lines(id),"allocations",db.queryForList("SELECT a.*,p.location FROM pedidos.allocation a LEFT JOIN retazos.piece p ON p.id=a.piece_id WHERE a.order_id=? ORDER BY a.created_at,a.id",id),"reservations",db.queryForList("SELECT * FROM inventario.stock_reservation WHERE order_id=? ORDER BY created_at,id",id),"fulfillments",db.queryForList("SELECT f.*,p.length_m,p.width_cm,p.height_cm,p.location AS current_location FROM pedidos.fulfillment_item f LEFT JOIN retazos.piece p ON p.id=f.piece_id WHERE f.order_id=? ORDER BY f.created_at,f.id",id),"shipments",db.queryForList("SELECT id,state,driver_id,route_id,dispatch_id,receiver_name,reason,created_by_name,created_at,delivered_at,returned_at FROM pedidos.commercial_shipment WHERE order_id=? ORDER BY created_at,id",id),"events",events(id));}
+    public Map<String,Object> get(UUID id) {return map("canCancel",canCancel(id,order(id,false).get("state").toString()),"order",order(id,false),"lines",lines(id),"allocations",db.queryForList("SELECT a.*,p.location FROM pedidos.allocation a LEFT JOIN retazos.piece p ON p.id=a.piece_id WHERE a.order_id=? ORDER BY a.created_at,a.id",id),"reservations",db.queryForList("SELECT * FROM inventario.stock_reservation WHERE order_id=? ORDER BY created_at,id",id),"fulfillments",db.queryForList("SELECT f.*,p.length_m,p.width_cm,p.height_cm,p.location AS current_location FROM pedidos.fulfillment_item f LEFT JOIN retazos.piece p ON p.id=f.piece_id WHERE f.order_id=? ORDER BY f.created_at,f.id",id),"shipments",db.queryForList("SELECT id,state,driver_id,route_id,dispatch_id,receiver_name,reason,created_by_name,created_at,delivered_at,returned_at FROM pedidos.commercial_shipment WHERE order_id=? ORDER BY created_at,id",id),"events",events(id));}
+    private boolean canCancel(UUID id,String state) {
+        if(terminal(state)||"EN_REPARTO".equals(state))return false;
+        return db.queryForObject("SELECT NOT EXISTS(SELECT 1 FROM pedidos.fulfillment_item WHERE order_id=? AND dispatched_quantity>0) AND NOT EXISTS(SELECT 1 FROM pedidos.commercial_shipment WHERE order_id=? AND state IN ('EN_REPARTO','RETORNO_PENDIENTE'))",Boolean.class,id,id);
+    }
     private List<Map<String,Object>> events(UUID id) {var rows=db.queryForList("SELECT id,action,reason,actor_name,detail,created_at FROM pedidos.order_event WHERE order_id=? ORDER BY created_at,id",id);for(var row:rows)row.put("detail",parse(row.get("detail").toString()));return rows;}
+    private void validatePickup(java.time.Instant pickup,java.time.Instant expiry){if(pickup.isBefore(clock.instant())||pickup.isAfter(expiry))throw new PedidosError(400,"El retiro debe programarse entre ahora y el vencimiento de la reserva");}
+    @Transactional public Map<String,Object> schedulePickup(UUID id,PedidosApi.PickupSchedule r,AuthClient.Identity actor){
+        permission(actor,"ADMINISTRADOR","VENDEDOR");String k=key("PICKUP:"+id,r,actor);var old=previous(r.requestId(),k);if(old!=null)return old;var o=order(id,true);
+        if(!"RETIRO".equals(o.get("delivery_mode"))||o.get("expires_at")==null||terminal(o.get("state").toString())||overdue(o))throw new PedidosError(409,"El pedido no admite programar retiro");
+        validatePickup(r.pickupAt().toInstant(),instant(o.get("expires_at")));db.update("UPDATE pedidos.sale_order SET pickup_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",java.sql.Timestamp.from(r.pickupAt().toInstant()),id);
+        event(id,"RETIRO_PROGRAMADO",r.reason(),actor,map("pickupAt",r.pickupAt(),"expiresAt",o.get("expires_at")));return finish(r.requestId(),k,id);
+    }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
-    public Map<String,Object> list(String state,String q,int page,int size) {if("RESERVADO".equals(state))state="POR_PREPARAR";page(page,size);if(!state.isEmpty()&&!STATES.contains(state))throw new PedidosError(400,"Estado invalido");if(q.length()>150)throw new PedidosError(400,"Filtro demasiado largo");String filter=q.trim().toLowerCase(Locale.ROOT);String where=" WHERE (?='' OR state=?) AND POSITION(? IN LOWER(client_name||' '||number::text))>0";return map("items",db.queryForList("SELECT * FROM pedidos.sale_order"+where+" ORDER BY created_at DESC,id LIMIT ? OFFSET ?",state,state,filter,size,(long)page*size),"total",db.queryForObject("SELECT count(*) FROM pedidos.sale_order"+where,Long.class,state,state,filter),"page",page,"size",size);}
+    public Map<String,Object> list(String state,String q,int page,int size) {
+        if("RESERVADO".equals(state))state="POR_PREPARAR";page(page,size);boolean pickup="POR_RETIRAR".equals(state);
+        if(!state.isEmpty()&&!STATES.contains(state)&&!pickup)throw new PedidosError(400,"Estado invalido");if(q.length()>150)throw new PedidosError(400,"Filtro demasiado largo");
+        String filter=q.trim().toLowerCase(Locale.ROOT);if(pickup)state="";
+        String where=" WHERE (?='' OR state=?) AND POSITION(? IN LOWER(client_name||' '||number::text))>0";
+        if(pickup)where+=" AND delivery_mode='RETIRO' AND state NOT IN ('ENTREGADO','CANCELADO','VENCIDO') AND EXISTS(SELECT 1 FROM pedidos.fulfillment_item f WHERE f.order_id=pedidos.sale_order.id AND f.quantity>f.delivered_quantity+f.returned_quantity+f.dispatched_quantity)";
+        return map("items",db.queryForList("SELECT * FROM pedidos.sale_order"+where+(pickup?" ORDER BY pickup_at NULLS LAST,created_at DESC,id":" ORDER BY created_at DESC,id")+" LIMIT ? OFFSET ?",state,state,filter,size,(long)page*size),"total",db.queryForObject("SELECT count(*) FROM pedidos.sale_order"+where,Long.class,state,state,filter),"page",page,"size",size);
+    }
     private void state(UUID id,String value) {db.update("UPDATE pedidos.sale_order SET state=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",value,id);}
     private void release(UUID id,String value) {db.update("UPDATE inventario.stock_reservation SET state=?,updated_at=CURRENT_TIMESTAMP WHERE order_id=? AND state='ACTIVA'",value,id);db.update("UPDATE pedidos.allocation SET state=? WHERE order_id=? AND state='ACTIVA'",value,id);}
     private static final AuthClient.Identity SYSTEM=new AuthClient.Identity(new UUID(0,0),"SYSTEM","Vencimiento automatico",Set.of("ADMINISTRADOR"),false,true,false);
@@ -93,6 +116,11 @@ class PedidosService {
         db.queryForObject("SELECT pedidos.cancel_order_shipments(?,?) IS NULL",Boolean.class,id,action.reason());
         fulfillment.returnToStock(id,action,actor,false);release(id,"LIBERADA");
         db.update("UPDATE pedidos.order_line SET state=CASE WHEN delivered_quantity=quantity THEN 'ENTREGADO' ELSE ? END,reserved_quantity=0 WHERE order_id=?",state,id);state(id,state);
+    }
+    @Transactional public List<Map<String,Object>> preparationPreview(UUID id,PedidosApi.Action request,AuthClient.Identity actor){
+        if(!actor.can("ORDERS_PREPARE"))throw new PedidosError(403,"Sin permiso de preparacion");
+        var order=order(id,true);require(order.get("state").toString(),"EN_PREPARACION","PARCIAL","LISTO","EN_REPARTO");
+        return fulfillment.preview(id,request);
     }
     @Transactional
     public Map<String,Object> action(UUID id,String action,PedidosApi.Action r,AuthClient.Identity actor) {
@@ -117,6 +145,10 @@ class PedidosService {
         if(Set.of("deliver","receive-return").contains(action)&&db.queryForObject("SELECT count(*) FROM pedidos.commercial_shipment WHERE order_id=? AND state IN ('EN_REPARTO','RETORNO_PENDIENTE')",Long.class,id)>0)
             throw new PedidosError(409,"Gestiona la entrega desde logística o recibe cada despacho vinculado en bodega");
         if(!terminal(before)&&overdue(order))throw new PedidosError(409,"La reserva vencio; no puede ampliarse ni entregarse. El proceso automatico devolvera el pendiente a bodega.");
+        if(action.equals("deliver")){
+            try{IdentificacionEcuador.telefono(r.receiverPhone());}catch(IllegalArgumentException e){throw new PedidosError(400,"Telefono de receptor invalido");}
+            if(r.receiverIdentification()!=null&&!r.receiverIdentification().isBlank()&&!IdentificacionEcuador.analizar(r.receiverIdentification()).valida())throw new PedidosError(400,"Identificacion de receptor invalida");
+        }
         switch(action) {
             case "confirm"->{
                 if(before.equals("BORRADOR")) {reserve(id,rows,actor,r.reason());db.update("UPDATE pedidos.sale_order SET externally_confirmed=TRUE,confirmed_at=? WHERE id=?",java.sql.Timestamp.from(clock.instant()),id);renew(id);}
@@ -125,7 +157,7 @@ class PedidosService {
             case "retry"->{require(before,"PENDIENTE_MATERIAL");reserve(id,rows,actor,r.reason());}
             case "start-preparation"->{require(before,"POR_PREPARAR","RESERVADO");state(id,"EN_PREPARACION");}
             case "prepare"->{require(before,"EN_PREPARACION","PARCIAL","LISTO","EN_REPARTO");fulfillment.prepare(id,r,actor);state(id,fulfillment.refresh(id));}
-            case "cancel"->{require(before,"BORRADOR","PENDIENTE_MATERIAL","RESERVADO","POR_PREPARAR","EN_PREPARACION","PARCIAL","RETRASADO","LISTO","EN_REPARTO");close(id,"CANCELADO",r,actor);}
+            case "cancel"->{if(!canCancel(id,before))throw new PedidosError(409,"No se puede cancelar un pedido despachado o con material pendiente de retorno. Gestiona la incidencia y su recepcion fisica desde logistica/bodega.");require(before,"BORRADOR","PENDIENTE_MATERIAL","RESERVADO","POR_PREPARAR","EN_PREPARACION","PARCIAL","RETRASADO","LISTO");close(id,"CANCELADO",r,actor);}
             case "delay"->{require(before,"PENDIENTE_MATERIAL","RESERVADO","POR_PREPARAR","EN_PREPARACION","PARCIAL","LISTO","EN_REPARTO");db.update("UPDATE pedidos.sale_order SET resume_state=? WHERE id=?",before,id);state(id,"RETRASADO");renew(id);}
             case "resume"->{require(before,"RETRASADO");state(id,order.get("resume_state").toString());db.update("UPDATE pedidos.sale_order SET resume_state=NULL WHERE id=?",id);}
             case "dispatch"->{require(before,"PARCIAL","LISTO","EN_REPARTO");if(!"ENTREGA".equals(order.get("delivery_mode")))throw new PedidosError(409,"Pedido para retiro en local");fulfillment.move(id,r,"dispatch",true);state(id,fulfillment.refresh(id));}

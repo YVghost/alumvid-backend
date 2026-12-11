@@ -1,4 +1,4 @@
-package com.alumvid.pedidos;
+package com.alumvid.reportes;
 import java.util.*;
 import java.nio.file.*;
 import java.time.*;
@@ -23,10 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DashboardIntegrationTest {
     static final PostgreSQLContainer<?> PG=new PostgreSQLContainer<>(DockerImageName.parse("postgis/postgis:16-3.4").asCompatibleSubstituteFor("postgres"));
     @TestConfiguration static class Authentication {
-        @Bean @Primary AuthClient fakeAuth(){return new AuthClient("http://127.0.0.1:1"){@Override Identity identity(String token){String role=token.equals("Bearer admin")?"ADMINISTRADOR":"VENDEDOR";return new Identity(UUID.randomUUID(),"QA","QA",Set.of(role),false,true,false,role.equals("ADMINISTRADOR")?Set.of("DASHBOARD_READ","ORDERS_READ"):Set.of("ORDERS_READ"));}};}
+        @Bean @Primary ApiSupport fakeAuth(){return new ApiSupport("http://127.0.0.1:1"){@Override Identity identity(String token){String role=token.equals("Bearer admin")?"ADMINISTRADOR":"VENDEDOR";return new Identity(UUID.randomUUID(),"QA",Set.of(role),role.equals("ADMINISTRADOR")?Set.of("DASHBOARD_READ","ORDERS_READ"):Set.of("ORDERS_READ"),true,false);}};}
     }
     @DynamicPropertySource static void database(DynamicPropertyRegistry r){
-        PG.start();for(String module:List.of("inventario","retazos","ubicaciones","logistica"))Flyway.configure().dataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword()).schemas(module).defaultSchema(module).locations("filesystem:"+Path.of("../"+module+"-service/src/main/resources/db/migration").toAbsolutePath().normalize().toString().replace('\\','/')).load().migrate();
+        PG.start();for(String module:List.of("inventario","retazos","ubicaciones","logistica","pedidos","proveedores","compras","flota"))Flyway.configure().dataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword()).schemas(module).defaultSchema(module).locations("filesystem:"+Path.of("../"+module+"-service/src/main/resources/db/migration").toAbsolutePath().normalize().toString().replace('\\','/')).load().migrate();
         r.add("spring.datasource.url",PG::getJdbcUrl);r.add("spring.datasource.username",PG::getUsername);r.add("spring.datasource.password",PG::getPassword);
     }
     @Autowired DashboardService dashboard;@Autowired JdbcTemplate db;@Autowired MockMvc mvc;
@@ -42,7 +42,7 @@ class DashboardIntegrationTest {
     @SuppressWarnings("unchecked") Object value(Map<String,Object> d,String section,String key){return ((List<Map<String,Object>>)section(d,section).get("metrics")).stream().filter(x->x.get("key").equals(key)).findFirst().orElseThrow().get("value");}
     @Test void countsOnlyRemnantsAndKeepsUnitsSeparate(){var d=dashboard.load(filters("",""));assertEquals(1,((Number)value(d,"general","remnants")).intValue());assertNull(value(d,"general","adjustments"));assertNull(value(d,"logistica","evidence"));assertEquals(2,((Number)value(d,"inventario","products")).intValue());assertEquals(7,((Map<?,?>)d.get("sections")).size());assertEquals(1L,((Number)dashboard.records(filters("",""),"low-stock",0).get("total")).longValue());}
     @SuppressWarnings("unchecked") @Test void categoryAndSpaceFiltersRespectActualEquivalentStock(){var d=dashboard.load(filters("ALUMINIO","RA1"));var charts=(Map<String,Object>)section(d,"inventario").get("charts");var rows=(List<Map<String,Object>>)charts.get("Existencias por categoria y unidad");assertEquals(1,rows.size());assertEquals(0,new java.math.BigDecimal("0.5").compareTo((java.math.BigDecimal)rows.getFirst().get("value")));assertEquals(1,((Number)dashboard.records(filters("ALUMINIO","RA1"),"remnants",0).get("total")).intValue());}
-    @Test void rejectsInvalidDatesAndPagination(){assertThrows(PedidosError.class,()->new DashboardService.Filters(LocalDate.of(2026,12,10),LocalDate.of(2026,12,1),null,null,null,null,null,null,null));assertThrows(PedidosError.class,()->new DashboardService.Filters(LocalDate.of(2020,1,1),LocalDate.of(2026,1,1),null,null,null,null,null,null,null));assertThrows(PedidosError.class,()->dashboard.records(filters("",""),"products",-1));}
+    @Test void rejectsInvalidDatesAndPagination(){assertThrows(ApiSupport.Failure.class,()->new DashboardService.Filters(LocalDate.of(2026,12,10),LocalDate.of(2026,12,1),null,null,null,null,null,null,null));assertThrows(ApiSupport.Failure.class,()->new DashboardService.Filters(LocalDate.of(2020,1,1),LocalDate.of(2026,1,1),null,null,null,null,null,null,null));assertThrows(ApiSupport.Failure.class,()->dashboard.records(filters("",""),"products",-1));}
     @Test void protectsReportsAndExports()throws Exception{
         mvc.perform(get("/api/pedidos/dashboards")).andExpect(status().isUnauthorized());
         for(String path:List.of("/api/pedidos/dashboards","/api/pedidos/dashboards/export/xlsx","/api/pedidos/dashboards/export/pdf","/api/pedidos/dashboards/records/products"))mvc.perform(get(path).header("Authorization","Bearer seller")).andExpect(status().isForbidden());
@@ -53,7 +53,7 @@ class DashboardIntegrationTest {
         for(String format:List.of("xlsx","pdf")){
             var response=mvc.perform(get("/api/pedidos/dashboards/export/"+format).param("section","inventario").param("category","ALUMINIO").header("Authorization","Bearer admin")).andExpect(status().isOk()).andReturn().getResponse();assertTrue(response.getContentAsByteArray().length>500);Files.write(dir.resolve("inventario."+format),response.getContentAsByteArray());
         }
-        assertThrows(PedidosError.class,()->DashboardExport.render(data,"invalid","xlsx"));
+        assertThrows(ApiSupport.Failure.class,()->DashboardExport.render(data,"invalid","xlsx"));
         byte[] escaped=DashboardExport.xlsx(List.of(List.of("=HYPERLINK(\"https://invalid\")","<texto>&")));assertTrue(escaped.length>100);
     }
     @SuppressWarnings("unchecked") @Test void groupsHistoricalEventsByEcuadorDateNotUtc(){
@@ -70,4 +70,5 @@ class DashboardIntegrationTest {
         for(var row:db.queryForList("SELECT id,length_m FROM retazos.piece WHERE product_id=?",product))db.update("INSERT INTO inventario.stock_reservation(id,order_id,product_id,piece_id,quantity) VALUES (?,?,?,?,?)",UUID.randomUUID(),UUID.randomUUID(),product,row.get("id"),((java.math.BigDecimal)row.get("length_m")).divide(new java.math.BigDecimal("6.4")));
         var charts=(Map<String,Object>)section(dashboard.load(filters("ALUMINIO","RA1")),"inventario").get("charts");var rows=(List<Map<String,Object>>)charts.get("Reservado por categoria y unidad");assertEquals(1,rows.size());assertEquals(0,new java.math.BigDecimal("0.5").compareTo((java.math.BigDecimal)rows.getFirst().get("value")));assertEquals(0,((Number)dashboard.records(filters("ALUMINIO","RA1"),"unreserved",0).get("total")).intValue());
     }
+    @SuppressWarnings("unchecked") @Test void dashboardsUseIndependentSupplierPurchaseAndFleetSources(){UUID supplier=UUID.randomUUID();db.update("INSERT INTO proveedores.supplier(id,ruc,name,active) VALUES (?,'1710034065001','Proveedor de prueba',true)",supplier);db.update("INSERT INTO compras.purchase(id,supplier_id,supplier_name,fingerprint,created_by) VALUES (?,?,?,'qa',?)",UUID.randomUUID(),supplier,"Proveedor de prueba",UUID.randomUUID());db.update("INSERT INTO flota.vehicle(id,plate,model,active,state) VALUES (?,'PAB1234','Modelo QA',true,'DISPONIBLE')",UUID.randomUUID());var data=dashboard.load(filters("",""));var suppliers=(List<Map<String,Object>>)section(data,"proveedores").get("metrics");assertEquals(1,((Number)suppliers.stream().filter(m->m.get("key").equals("purchases")).findFirst().orElseThrow().get("value")).intValue());var logistics=(List<Map<String,Object>>)section(data,"logistica").get("metrics");assertEquals(1,((Number)logistics.stream().filter(m->m.get("key").equals("vehicles")).findFirst().orElseThrow().get("value")).intValue());}
 }

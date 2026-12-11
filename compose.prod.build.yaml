@@ -17,6 +17,24 @@ services:
   logistica-service:
     build:
       context: ./services/logistica-service
+  proveedores-service:
+    build:
+      context: ./services/proveedores-service
+  ajustes-service:
+    build:
+      context: ./services/ajustes-service
+  notificaciones-service:
+    build:
+      context: ./services/notificaciones-service
+  reportes-service:
+    build:
+      context: ./services/reportes-service
+  compras-service:
+    build:
+      context: ./services/compras-service
+  flota-service:
+    build:
+      context: ./services/flota-service
   gateway-service:
     build:
       context: ./services/gateway-service
@@ -27,4 +45,12 @@ services:
         API_BASE_URL: ${API_BASE_URL:?Required HTTPS API_BASE_URL}
         WEB_BASE_URL: ${WEB_BASE_URL:?Required HTTPS WEB_BASE_URL}
         WS_BASE_URL: ${WS_BASE_URL:?Required WSS WS_BASE_URL}
+        FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
+        FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:-}
+        FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+        FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-}
+        FIREBASE_MESSAGING_SENDER_ID: ${FIREBASE_MESSAGING_SENDER_ID:-}
+        FIREBASE_APP_ID: ${FIREBASE_APP_ID:-}
+        FIREBASE_MEASUREMENT_ID: ${FIREBASE_MEASUREMENT_ID:-}
+        FIREBASE_VAPID_PUBLIC_KEY: ${FIREBASE_VAPID_PUBLIC_KEY:-}
       target: production

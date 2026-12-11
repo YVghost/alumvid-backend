@@ -26,4 +26,13 @@ public class CerrarEntregaRequest {
     private Double longitud;
 
     private String comentarios;
+    @jakarta.validation.constraints.NotBlank(message="Indica quien recibe realmente")
+    @jakarta.validation.constraints.Size(max=150)
+    private String receiverName;
+    @jakarta.validation.constraints.Size(max=40)
+    private String receiverPhone;
+    @jakarta.validation.constraints.Size(max=40)
+    private String receiverIdentification;
+    public CerrarEntregaRequest(String fotoPodUrl,String firmaUrl,Double latitud,Double longitud,String comentarios){this.fotoPodUrl=fotoPodUrl;this.firmaUrl=firmaUrl;this.latitud=latitud;this.longitud=longitud;this.comentarios=comentarios;}
+
 }

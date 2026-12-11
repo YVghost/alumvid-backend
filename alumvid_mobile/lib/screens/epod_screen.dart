@@ -29,6 +29,9 @@ class _EpodScreenState extends State<EpodScreen> {
   );
 
   final TextEditingController _comentariosController = TextEditingController();
+  final _receiverName = TextEditingController(),
+      _receiverPhone = TextEditingController(),
+      _receiverIdentification = TextEditingController();
   bool _enviando = false;
   String? _fotoBase64;
   Uint8List? _fotoBytes;
@@ -37,6 +40,9 @@ class _EpodScreenState extends State<EpodScreen> {
   void dispose() {
     _signatureController.dispose();
     _comentariosController.dispose();
+    _receiverName.dispose();
+    _receiverPhone.dispose();
+    _receiverIdentification.dispose();
     super.dispose();
   }
 
@@ -165,8 +171,14 @@ class _EpodScreenState extends State<EpodScreen> {
       final lon = pos.longitude;
 
       // 3. Enviar petición al backend
+      if (_receiverName.text.trim().isEmpty) {
+        throw StateError('Indica el nombre de quien recibe realmente');
+      }
       final res = await ApiService.cerrarEntrega(
         despachoId: widget.despacho['id'].toString(),
+        receiverName: _receiverName.text.trim(),
+        receiverPhone: _receiverPhone.text.trim(),
+        receiverIdentification: _receiverIdentification.text.trim(),
         fotoPodUrl: _fotoBase64!,
         firmaUrl: firmaBase64,
         latitud: lat,
@@ -356,6 +368,29 @@ class _EpodScreenState extends State<EpodScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            TextField(
+              controller: _receiverName,
+              maxLength: 150,
+              decoration: const InputDecoration(
+                labelText: 'Nombre de quien recibe realmente *',
+              ),
+            ),
+            TextField(
+              controller: _receiverPhone,
+              maxLength: 40,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Telefono del receptor (opcional)',
+              ),
+            ),
+            TextField(
+              controller: _receiverIdentification,
+              maxLength: 40,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Identificacion del receptor (opcional)',
+              ),
+            ),
             TextField(
               controller: _comentariosController,
               style: TextStyle(color: AppColors.text, fontSize: 13),

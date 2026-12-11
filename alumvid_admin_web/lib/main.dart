@@ -1,3 +1,4 @@
+import 'services/firebase_web_service.dart';
 import 'screens/cambiar_password_screen.dart';
 import 'package:flutter/material.dart';
 import 'models/user.dart';
@@ -8,6 +9,7 @@ import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await FirebaseWebService.inicializar();
   await Apariencia.instancia.cargar();
 
   // Verificar si ya existe una sesión activa de administrador

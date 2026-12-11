@@ -16,6 +16,7 @@ const estadosPedido = <String, String>{
   'PENDIENTE_MATERIAL': 'Falta material',
   'PARCIAL': 'Parciales',
   'LISTO': 'Listos',
+  'POR_RETIRAR': 'Por retirar en bodega',
   'EN_REPARTO': 'En reparto',
   'RETRASADO': 'Retrasados',
   'ENTREGADO': 'Entregados',
