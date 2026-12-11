@@ -1,3 +1,4 @@
+import '../shared/notification_bell.dart';
 import '../modulos/catalogo/catalogo_modulo.dart';
 import '../modulos/compras/compras_modulo.dart';
 import '../modulos/flota/flota_modulo.dart';
@@ -1092,6 +1093,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           SizedBox(width: movil ? 4 : 20),
+          const NotificationBell(),
           IconButton(
             tooltip: 'Actualizar datos',
             onPressed: _inicializarDatos,

@@ -1,3 +1,4 @@
+import 'package:alumvid_admin_web/shared/notification_bell.dart';
 import '../services/gps_tracking_service.dart';
 import 'package:alumvid_admin_web/modulos/catalogo/catalogo_modulo.dart';
 import 'package:alumvid_admin_web/modulos/compras/compras_modulo.dart';
@@ -222,6 +223,7 @@ class _HomeShellState extends State<HomeShell> {
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
         ),
+        const NotificationBell(),
         IconButton(
           tooltip: 'Perfil y configuracion',
           onPressed: _perfil,

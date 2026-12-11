@@ -15,6 +15,8 @@ class PushService {
   static StreamSubscription<RemoteMessage>? _foreground;
   static final changes = ValueNotifier<int>(0);
   static bool _binding = false;
+  static final openRequested = ValueNotifier<bool>(false);
+  static StreamSubscription<RemoteMessage>? _opened;
   static Future<String> _installation() async {
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString('alumvid_push_installation');
@@ -84,6 +86,12 @@ class PushService {
       _refresh = messaging.onTokenRefresh.listen((token) {
         _bind(token).catchError((_) {});
       });
+      _opened ??= FirebaseMessaging.onMessageOpenedApp.listen(
+        (_) => openRequested.value = true,
+      );
+      if (await messaging.getInitialMessage() != null) {
+        openRequested.value = true;
+      }
       _foreground ??= FirebaseMessaging.onMessage.listen(
         (_) => changes.value++,
       );

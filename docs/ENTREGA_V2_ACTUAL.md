@@ -118,3 +118,7 @@ de stock decimal historico, migraciones espaciales y permisos.
 Web: analisis sin incidencias y suite de 47 pruebas superada. Android: analisis
 sin incidencias, 25 pruebas superadas y 2 pruebas optativas de backend real omitidas.
 Los registros de compilacion y hashes de APK quedan locales en .cache y entrega-pruebas.
+
+La campana compartida muestra avisos sin leer, refresca la bandeja y presenta un
+aviso dentro de la app al recibir push en primer plano. Tocar un push abre la
+bandeja despues de autenticar; su recepcion real se comprobara en telefono.
