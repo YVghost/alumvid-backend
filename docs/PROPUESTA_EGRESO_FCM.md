@@ -1,3 +1,18 @@
+# Egreso Firebase en produccion
+
+Actualizacion 11-12-2026: el usuario autorizo mantener el egreso para push,
+limitado a Firebase. La configuracion vigente utiliza `fcm-egress-proxy` con
+CONNECT TLS exclusivamente a `oauth2.googleapis.com:443` y
+`fcm.googleapis.com:443`. Notificaciones permanece en la red privada interna,
+sin puertos nuevos. La politica de host en `DOCKER-USER` bloquea su salida
+directa y permite solo PostgreSQL, Usuarios y el proxy. PostgreSQL no tiene
+puertos publicos. La salida previa de Logistica se conserva por separado.
+
+Ver `REVISION_FLUJOS_Y_PUSH.md` para las comprobaciones. El texto siguiente
+conserva el historial de la propuesta inicial; no describe la configuracion vigente.
+
+---
+
 # Propuesta pendiente de autorizacion: egreso de produccion
 
 Objetivo: que notificaciones-service contacte OAuth/FCM y logistica-service contacte

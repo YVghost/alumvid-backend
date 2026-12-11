@@ -1,3 +1,13 @@
+> Actualizacion 11-12-2026: `AlumVid-centralizado-release.apk` y
+> `android/AlumVid.apk` son la misma APK 1.2.1-qa.1 (20261214), firmada con la
+> llave existente y conectada inicialmente a https://api.mateovghost.com.
+> `AlumVid-pruebas-local.apk` permite pruebas locales; selecciona el servidor
+> correspondiente en el login. Los ejemplos DEMO antiguos mas abajo son
+> historicos: la nueva carga usa V01-V06, A01-A04 y E01-E05; no crea usuarios ni
+> pedidos. Usa las cuentas existentes. Las notificaciones se abren desde la
+> campana; permite notificaciones y vuelve a iniciar sesion para registrar el
+> dispositivo. La recepcion visible con la app cerrada requiere prueba en telefono.
+
 # Entrega para pruebas manuales (teléfono real + navegador)
 
 ```

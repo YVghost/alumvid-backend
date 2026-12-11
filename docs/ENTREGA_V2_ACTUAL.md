@@ -1,3 +1,45 @@
+## Revision desplegada el 11-12-2026
+
+Backend y web en Coolify, commit `82a0da97fca1aa5bf8d0cce61b91794a95cec9c2`,
+despliegue `nihonhnixxp4qwpcoqayyzf0`. GitHub Actions `48731367770` exitoso:
+15 imagenes verificadas. Los 16 contenedores estan saludables. No se hizo merge
+a main ni se modifico Asset Management.
+
+- Inventario y catalogo unificados; recepciones e historial dentro de Inventario,
+  con seleccion/alta de proveedor. Los servicios de Compras y Proveedores siguen independientes.
+- Rutas visibles al confirmar la transaccion; consultas de rutas independientes
+  de pedidos pendientes; vehiculo obligatorio y disponibilidad visible.
+- Despachos distinguen material pendiente, preparado en bodega, en reparto,
+  entregado y retorno pendiente; admiten carga/entrega parcial.
+- Dashboards con navegacion por area, filtros separados, metricas y graficos resumidos.
+- Retazos de vidrio y recepciones admiten ancho y alto reales dentro del formato;
+  seleccion de cortes compatible con la altura real.
+- Avisos limitados a situaciones operativas relevantes. Android conserva la
+  campana y elimina la entrada separada de Notificaciones.
+- Egreso de Notificaciones restringido por proxy a OAuth/FCM. Conexion externa
+  directa bloqueada, dominios ajenos rechazados, sin puertos nuevos en PostgreSQL.
+- Credencial Firebase instalada en volumen privado de solo lectura. El envio de
+  prueba fue aceptado por FCM: ENVIADO, un intento, sin error. La recepcion visual
+  con la aplicacion cerrada sigue pendiente de confirmacion en telefono real.
+- Carga ficticia: 15 productos (V01-V06, A01-A04, E01-E05), 15 fotos con creditos,
+  77 piezas, 5 espacios, 2 proveedores, 3 vehiculos, 15 compras y 35 recepciones
+  aplicadas. No se crearon pedidos ni usuarios. Los 4 usuarios se compararon
+  completos antes/despues y se conservaron exactamente; PostGIS 3.4.3 intacto.
+- Respaldos privados en VPS: `/root/alumvid-review-20261210/before-deploy.dump`
+  y `before-demo.dump`. Se reanudo la carga tras corregir Compras, sin repetir reset.
+- Pruebas HTTP: 12 endpoints autenticados, PDF/XLSX validos y 401 sin sesion.
+  Regresion de Compras: cinco pruebas sin fallos, incluida altura parcial.
+- APK 1.2.1-qa.1 (20261214), misma firma: `entrega-pruebas/AlumVid-centralizado-release.apk`
+  y copia identica `entrega-pruebas/android/AlumVid.apk`. Alternativa local:
+  `entrega-pruebas/AlumVid-pruebas-local.apk`. Los binarios/secretos no se suben a Git.
+
+Pendiente del usuario: instalar la APK y comprobar push fuera de la app;
+configurar el punto GPS real de bodega para validar el regreso de las rutas.
+No se inventaron coordenadas de bodega. Verificacion manual completa de flujos
+con personas y telefono real sigue siendo necesaria; no se presenta como ejecutada.
+
+---
+
 # AlumVid V2: entrega y despliegue
 
 Estado al 10 de diciembre de 2026 (Ecuador): publicado y desplegado en Coolify desde
