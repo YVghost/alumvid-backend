@@ -74,3 +74,36 @@ class AnchoLegible extends StatelessWidget {
     ),
   );
 }
+
+/// Marca que un contenedor (el menú web o las pestañas de Inventario) ya
+/// muestra el título del módulo, para no repetirlo en la cabecera interna.
+class CabeceraExterna extends InheritedWidget {
+  const CabeceraExterna({super.key, required super.child});
+
+  static bool presente(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CabeceraExterna>() != null;
+
+  @override
+  bool updateShouldNotify(CabeceraExterna oldWidget) => false;
+}
+
+/// Cabecera de un módulo. Si otro contenedor ya muestra el título, solo
+/// conserva acciones y pestañas; si no hay ninguna, no ocupa espacio.
+PreferredSizeWidget? barraModulo(
+  BuildContext context, {
+  required String titulo,
+  List<Widget>? actions,
+  PreferredSizeWidget? bottom,
+}) {
+  if (!CabeceraExterna.presente(context)) {
+    return AppBar(title: Text(titulo), actions: actions, bottom: bottom);
+  }
+  final conAcciones = actions != null && actions.isNotEmpty;
+  if (!conAcciones && bottom == null) return null;
+  return AppBar(
+    automaticallyImplyLeading: false,
+    toolbarHeight: conAcciones ? 48 : 0,
+    actions: actions,
+    bottom: bottom,
+  );
+}

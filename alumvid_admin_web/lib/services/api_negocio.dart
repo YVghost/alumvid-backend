@@ -150,7 +150,7 @@ class Api {
     String? recibe,
     String? telefonoReceptor,
     String? identificacionReceptor,
-    List<Map<String,dynamic>>? sobrantes,
+    List<Map<String, dynamic>>? sobrantes,
   }) => post('/api/pedidos/orders/$id/$accion', {
     'requestId': nuevoId(),
     'reason': motivo,
@@ -365,7 +365,13 @@ class Api {
     double? capacidad,
     String? unidadCapacidad,
   }) {
-    final body = <String,dynamic>{'code': codigo, 'description': descripcion, 'active': activo, 'capacityValue':capacidad, 'capacityUnit':unidadCapacidad};
+    final body = <String, dynamic>{
+      'code': codigo,
+      'description': descripcion,
+      'active': activo,
+      'capacityValue': capacidad,
+      'capacityUnit': unidadCapacidad,
+    };
     return id == null
         ? post('/api/ubicaciones/spaces', body)
         : put('/api/ubicaciones/spaces/$id', body);

@@ -86,3 +86,6 @@ backups/
 /alumvid_admin_web/web/firebase-messaging-sw.js
 
 /entrega-pruebas/*.apk
+
+# Versioned private APK archive (binaries and manifests)
+/entrega-pruebas/apks/

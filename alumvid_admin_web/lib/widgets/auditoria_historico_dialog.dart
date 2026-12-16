@@ -90,19 +90,6 @@ class _AuditoriaHistoricoDialogState extends State<AuditoriaHistoricoDialog> {
       initialDateRange: _rango,
       firstDate: DateTime(2025, 1, 1),
       lastDate: DateTime.now().add(const Duration(days: 30)),
-      builder: (ctx, child) {
-        return Theme(
-          data: Theme.of(ctx).copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: AppTheme.primary,
-              onPrimary: Colors.white,
-              surface: AppTheme.surface,
-              onSurface: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (picked != null) {
@@ -348,7 +335,7 @@ class _AuditoriaHistoricoDialogState extends State<AuditoriaHistoricoDialog> {
                   _buildMetricStat(
                     'Paradas Totales',
                     '$totalParadas',
-                    Colors.white,
+                    AppTheme.textMain,
                     Icons.pin_drop,
                   ),
                   _buildMetricDivider(),
@@ -752,7 +739,7 @@ class _AuditoriaHistoricoDialogState extends State<AuditoriaHistoricoDialog> {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF131D2E),
+        color: AppTheme.surfaceCardHover,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: AppTheme.surfaceCard),
       ),

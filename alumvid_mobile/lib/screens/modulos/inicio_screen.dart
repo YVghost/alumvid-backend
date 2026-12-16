@@ -102,8 +102,6 @@ class _InicioScreenState extends State<InicioScreen> {
   Widget build(BuildContext context) {
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
-    Theme.of(context); // Rebuild semantic colors when the appearance changes.
-
     final nombre = s.usuario.fullName.split(' ').first;
     return Scaffold(
       body: SafeArea(
@@ -125,8 +123,6 @@ class _InicioScreenState extends State<InicioScreen> {
               else ...[
                 ..._kpis(),
                 ..._listas(),
-                SeccionTitulo('Accesos rápidos'),
-                _accesos(),
               ],
             ],
           ),
@@ -167,15 +163,6 @@ class _InicioScreenState extends State<InicioScreen> {
                 ],
               ),
             ],
-          ),
-        ),
-        Semantics(
-          button: true,
-          label: 'Perfil y sesión',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(40),
-            onTap: widget.onPerfil,
-            child: AvatarIniciales(s.usuario.fullName, radio: 26),
           ),
         ),
       ],
@@ -368,37 +355,5 @@ class _InicioScreenState extends State<InicioScreen> {
       );
     }
     return out;
-  }
-
-  Widget _accesos() {
-    final mods = s.modulos.where((m) => m != Modulo.inicio).toList();
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.05,
-      children: [
-        for (final m in mods)
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => widget.onIrA(m),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(m.iconoActivo, color: AppColors.primaryLight, size: 28),
-                  const SizedBox(height: 8),
-                  Text(
-                    m.etiqueta,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
   }
 }

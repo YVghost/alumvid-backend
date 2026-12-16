@@ -183,8 +183,9 @@ class _RutasModuloState extends State<RutasModulo> {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Rutas y entregas'),
+        appBar: barraModulo(
+          context,
+          titulo: 'Rutas y entregas',
           actions: [
             IconButton(
               tooltip: 'Actualizar',

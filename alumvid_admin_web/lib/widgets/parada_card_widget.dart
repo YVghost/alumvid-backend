@@ -179,7 +179,7 @@ class ParadaCardWidget extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF131D2E),
+                  color: AppTheme.surfaceCardHover,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: AppTheme.primaryLight.withValues(alpha: 0.25),

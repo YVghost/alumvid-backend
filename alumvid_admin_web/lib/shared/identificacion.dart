@@ -184,7 +184,8 @@ String? normalizarTelefono(String? valor) {
   if (!RegExp(r'^[+0-9 ()\-]+$').hasMatch(v)) return null;
   var d = v.replaceAll(RegExp(r'[^0-9]'), '');
   if (d.startsWith('593')) d = '0${d.substring(3)}';
-  if (RegExp(r'^09\d{8}$').hasMatch(d) || RegExp(r'^0[2-7]\d{7}$').hasMatch(d)) {
+  if (RegExp(r'^09\d{8}$').hasMatch(d) ||
+      RegExp(r'^0[2-7]\d{7}$').hasMatch(d)) {
     return d;
   }
   return null;

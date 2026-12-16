@@ -79,6 +79,8 @@ Color colorEstado(String estado) {
     case 'LISTO':
     case 'DISPONIBLE':
     case 'ACTIVO':
+    case 'RECIBIDA':
+    case 'APLICADO':
       return AppColors.success;
     case 'EN_PREPARACION':
     case 'EN_CURSO':

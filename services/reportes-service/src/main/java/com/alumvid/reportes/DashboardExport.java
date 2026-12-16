@@ -7,22 +7,38 @@ import java.text.Normalizer;
 
 /** Small dependency-free OOXML and paginated PDF reports. Cells are text, never formulas. */
 class DashboardExport {
+    private static final Map<String,String> FILTER_LABELS=Map.of("from","Desde","to","Hasta","category","Categoria","q","Producto","supplier","Proveedor","space","Espacio","client","Cliente","driver","Chofer","state","Estado");
+    static String value(Object v,String format){
+        if(v==null)return "Sin datos";
+        if(!(v instanceof Number n))return v.toString();
+        String plain=n.doubleValue()==Math.rint(n.doubleValue())?String.valueOf(n.longValue()):String.format(Locale.ROOT,"%.2f",n.doubleValue());
+        return switch(format==null?"number":format){case "percent"->plain+" %";case "money"->"$ "+String.format(Locale.ROOT,"%.2f",n.doubleValue());case "minutes"->plain+" min";case "hours"->plain+" h";default->plain;};
+    }
     @SuppressWarnings("unchecked")
     static byte[] render(Map<String,Object> data,String section,String format){
         var sections=(Map<String,Object>)data.get("sections");if(!sections.containsKey(section))throw new ApiSupport.Failure(400,"Dashboard desconocido");
-        var lines=new ArrayList<List<String>>();lines.add(List.of("AlumVid - "+section,"Reporte empresarial"));
-        lines.add(List.of("Generado UTC",data.get("generatedAt").toString()));lines.add(List.of("Zona operativa","America/Guayaquil"));
-        ((Map<String,Object>)data.get("filters")).entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e->lines.add(List.of("Filtro "+e.getKey(),e.getValue().toString())));
         var body=(Map<String,Object>)sections.get(section);
-        lines.add(List.of("Indicador","Valor","Unidad","Definicion"));
-        for(var m:(List<Map<String,Object>>)body.get("metrics"))lines.add(List.of(m.get("label").toString(),Objects.toString(m.get("value"),"Sin datos"),m.get("unit").toString(),m.get("definition").toString()));
-        for(var entry:((Map<String,Object>)body.get("charts")).entrySet()){
-            lines.add(List.of(entry.getKey()));
-            var rows=(List<Map<String,Object>>)entry.getValue();
-            if(rows.isEmpty())lines.add(List.of("Sin datos"));
-            else{var keys=new ArrayList<>(rows.getFirst().keySet());lines.add(keys);for(var row:rows)lines.add(keys.stream().map(k->Objects.toString(row.get(k),"Sin datos")).toList());}
+        var lines=new ArrayList<List<String>>();lines.add(List.of("AlumVid - "+body.get("title"),Objects.toString(body.get("description"),"")));
+        lines.add(List.of("Generado (UTC)",data.get("generatedAt").toString()));lines.add(List.of("Zona horaria","America/Guayaquil"));
+        ((Map<String,Object>)data.get("filters")).entrySet().stream().filter(e->!e.getValue().toString().isBlank()).sorted(Map.Entry.comparingByKey()).forEach(e->lines.add(List.of(FILTER_LABELS.getOrDefault(e.getKey(),e.getKey()),e.getValue().toString())));
+        lines.add(List.of());
+        lines.add(List.of("Indicador","Valor","Meta","Definicion"));
+        for(var m:(List<Map<String,Object>>)body.get("metrics")){
+            String fmt=Objects.toString(m.get("format"),"number"),target=m.get("target")==null?"":(("low".equals(m.get("better"))?"<= ":">= ")+value(m.get("target"),fmt));
+            lines.add(List.of(m.get("label").toString(),value(m.get("value"),fmt)+(m.get("value")!=null&&"number".equals(fmt)?" "+m.get("unit"):""),target,m.get("definition").toString()));
         }
-        lines.add(List.of("Definiciones y exclusiones"));for(var note:(List<String>)body.get("notes"))lines.add(List.of(note));
+        var alerts=(List<Map<String,Object>>)body.get("alerts");
+        if(alerts!=null){lines.add(List.of());lines.add(List.of("Alertas","Cantidad","Accion sugerida"));for(var a:alerts)lines.add(List.of(a.get("label").toString(),Objects.toString(a.get("count"),"0"),a.get("hint").toString()));}
+        for(var panel:(List<Map<String,Object>>)body.get("panels")){
+            lines.add(List.of());lines.add(List.of(panel.get("title").toString(),Objects.toString(panel.get("description"),"")));
+            var rows=(List<Map<String,Object>>)panel.get("rows");
+            if(rows.isEmpty()){lines.add(List.of("Sin datos para el periodo y filtros seleccionados"));continue;}
+            var columns=(List<Map<String,Object>>)panel.get("columns");
+            if(columns==null)columns=List.of(DashboardService.column("label","Concepto","text"),DashboardService.column("value",Objects.toString(panel.get("unit"),"Valor"),"number"));
+            lines.add(columns.stream().map(c->c.get("label").toString()).toList());
+            for(var row:rows){var cols=columns;lines.add(cols.stream().map(c->value(row.get(c.get("key").toString()),Objects.toString(c.get("format")))).toList());}
+        }
+        lines.add(List.of());lines.add(List.of("Como se calculan"));for(var note:(List<String>)body.get("notes"))lines.add(List.of(note));
         try{return format.equals("xlsx")?xlsx(lines):pdf(lines);}catch(IOException e){throw new IllegalStateException("No se pudo generar el reporte",e);}
     }
     private static String xml(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]","");}

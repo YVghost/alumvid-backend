@@ -504,7 +504,7 @@ class _CrearRutaState extends State<CrearRuta> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const SeccionTitulo('Veh?culo'),
+          const SeccionTitulo('Vehículo'),
           Card(
             child: ListTile(
               leading: const Icon(Icons.local_shipping_outlined),

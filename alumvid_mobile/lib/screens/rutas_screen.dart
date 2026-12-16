@@ -82,7 +82,7 @@ class _RutasScreenState extends State<RutasScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFFB7185)),
+            Icon(Icons.warning_amber_rounded, color: AppColors.danger),
             SizedBox(width: 8),
             Text(
               'Sesión Finalizada',
@@ -102,7 +102,7 @@ class _RutasScreenState extends State<RutasScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -158,14 +158,14 @@ class _RutasScreenState extends State<RutasScreen> {
   Color _obtenerColorEstado(String estado) {
     switch (estado) {
       case 'PENDIENTE':
-        return const Color(0xFFFBBF24);
+        return AppColors.warning;
       case 'EN_CURSO':
-        return const Color(0xFF60A5FA);
+        return AppColors.info;
       case 'ENTREGADO':
       case 'COMPLETADA':
-        return const Color(0xFF34D399);
+        return AppColors.success;
       case 'CANCELADA':
-        return const Color(0xFFFB7185);
+        return AppColors.danger;
       default:
         return AppColors.textMuted;
     }
@@ -207,7 +207,7 @@ class _RutasScreenState extends State<RutasScreen> {
             tooltip: 'Sincronizar rutas',
           ),
           IconButton(
-            icon: const Icon(Icons.logout, color: Color(0xFFFB7185)),
+            icon: Icon(Icons.logout, color: AppColors.danger),
             onPressed: _cerrarSesion,
             tooltip: 'Cerrar Sesion',
           ),
@@ -224,7 +224,7 @@ class _RutasScreenState extends State<RutasScreen> {
                   children: [
                     Text(
                       _error!,
-                      style: const TextStyle(color: Color(0xFFFB7185)),
+                      style: TextStyle(color: AppColors.danger),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
@@ -269,14 +269,14 @@ class _RutasScreenState extends State<RutasScreen> {
                     const SizedBox(height: 18),
                     OutlinedButton.icon(
                       onPressed: _cargarRutasAsignadas,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.refresh,
                         size: 16,
-                        color: Color(0xFF60A5FA),
+                        color: AppColors.info,
                       ),
-                      label: const Text(
+                      label: Text(
                         'Comprobar Nuevas Asignaciones',
-                        style: TextStyle(color: Color(0xFF60A5FA)),
+                        style: TextStyle(color: AppColors.info),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(color: AppColors.card),
@@ -349,9 +349,9 @@ class _RutasScreenState extends State<RutasScreen> {
                                             8,
                                           ),
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.alt_route,
-                                          color: Color(0xFF60A5FA),
+                                          color: AppColors.info,
                                           size: 20,
                                         ),
                                       ),
@@ -404,8 +404,8 @@ class _RutasScreenState extends State<RutasScreen> {
                                   const SizedBox(width: 6),
                                   Text(
                                     '$totalParadas destinos de entrega programados',
-                                    style: const TextStyle(
-                                      color: Color(0xFFCBD5E1),
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -441,16 +441,16 @@ class _RutasScreenState extends State<RutasScreen> {
                                   Text(
                                     'Abrir Hoja de Ruta',
                                     style: TextStyle(
-                                      color: const Color(0xFF60A5FA),
+                                      color: AppColors.info,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(
+                                  Icon(
                                     Icons.arrow_forward_ios,
                                     size: 12,
-                                    color: Color(0xFF60A5FA),
+                                    color: AppColors.info,
                                   ),
                                 ],
                               ),

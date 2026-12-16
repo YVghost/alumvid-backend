@@ -1,3 +1,4 @@
+import 'package:alumvid_admin_web/shared/destino_aviso.dart';
 import 'package:alumvid_admin_web/shared/notification_bell.dart';
 import '../services/gps_tracking_service.dart';
 import 'package:alumvid_admin_web/modulos/catalogo/catalogo_modulo.dart';
@@ -84,8 +85,11 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    DestinoAviso.propio = _destinoAviso;
     PushService.sync().catchError((_) {});
-    if(_vista.usuario.can('ROUTE_EXECUTE')) GpsTrackingService.start(_vista.usuario.id).catchError((_) {});
+    if (_vista.usuario.can('ROUTE_EXECUTE')) {
+      GpsTrackingService.start(_vista.usuario.id).catchError((_) {});
+    }
     GatewayClient.sessionExpired.addListener(_sesionExpirada);
     shared.ApiService.currentIdentity.addListener(_identityChanged);
     _permissionTimer = Timer.periodic(
@@ -109,8 +113,38 @@ class _HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Un aviso tocado lleva a su sección dentro de esta app, según lo que el usuario puede ver.
+  Future<bool?> _destinoAviso(BuildContext _, AvisoPush aviso) async {
+    void ir(Modulo m) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _irA(m);
+    }
+
+    // Chofer: entregas y recorridos se atienden desde "Mis rutas".
+    if ((aviso.seccion == 'rutas' || aviso.seccion == 'pedidos') &&
+        _vista.puede(Modulo.misRutas)) {
+      if (mounted) ir(Modulo.misRutas);
+      return true;
+    }
+    final candidatos = switch (aviso.seccion) {
+      'pedidos' => [Modulo.pedidos],
+      'rutas' => [Modulo.rutas, Modulo.monitoreo],
+      'inventario' => [Modulo.inventario, Modulo.catalogo],
+      'compras' => [Modulo.compras, Modulo.inventario],
+      'ajustes' => [Modulo.ajustes],
+      'bodega' => [Modulo.bodega],
+      _ => <Modulo>[],
+    };
+    final modulo = candidatos.where(_vista.puede).firstOrNull;
+    if (modulo == null) return false;
+    if (aviso.registro != null) return null; // Detalle del registro.
+    if (mounted) ir(modulo);
+    return true;
+  }
+
   @override
   void dispose() {
+    if (DestinoAviso.propio == _destinoAviso) DestinoAviso.propio = null;
     GatewayClient.sessionExpired.removeListener(_sesionExpirada);
     shared.ApiService.currentIdentity.removeListener(_identityChanged);
     _permissionTimer?.cancel();
@@ -225,7 +259,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
         const NotificationBell(),
         IconButton(
-          tooltip: 'Perfil y configuracion',
+          tooltip: 'Perfil y configuración',
           onPressed: _perfil,
           icon: AvatarIniciales(widget.sesion.usuario.fullName, radio: 17),
         ),
@@ -235,8 +269,6 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    Theme.of(context); // Rebuild semantic colors when the appearance changes.
-
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
     return PopScope(
@@ -250,7 +282,11 @@ class _HomeShellState extends State<HomeShell> {
           child: Column(
             children: [
               _cabeceraTrabajo(),
-              if(_vista.usuario.can('ROUTE_EXECUTE'))ValueListenableBuilder<String>(valueListenable:GpsTrackingService.status,builder:(context,message,_)=>Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),child:Text(message,style:Theme.of(context).textTheme.bodySmall))),
+              if (_vista.usuario.can('ROUTE_EXECUTE'))
+                ValueListenableBuilder<String>(
+                  valueListenable: GpsTrackingService.status,
+                  builder: (context, message, _) => _AvisoGps(message),
+                ),
               Expanded(
                 child: IndexedStack(
                   key: ValueKey(_authorizationRevision),
@@ -261,12 +297,7 @@ class _HomeShellState extends State<HomeShell> {
                           ? const SizedBox.shrink()
                           : i < _principales.length
                           ? _pantalla(_principales[i])
-                          : _MasScreen(
-                              modulos: _extra,
-                              sesion: _vista,
-                              onAbrir: _abrirModulo,
-                              onCerrarSesion: _cerrarSesion,
-                            ),
+                          : _MasScreen(modulos: _extra, onAbrir: _abrirModulo),
                   ],
                 ),
               ),
@@ -297,48 +328,169 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-class _MasScreen extends StatelessWidget {
-  const _MasScreen({
-    required this.modulos,
-    required this.sesion,
-    required this.onAbrir,
-    required this.onCerrarSesion,
-  });
-  final List<Modulo> modulos;
-  final Sesion sesion;
-  final ValueChanged<Modulo> onAbrir;
-  final VoidCallback onCerrarSesion;
+/// Estado del GPS de ruta como aviso compacto: color según gravedad y oculto
+/// cuando no hay ruta activa ni datos pendientes (no aporta al chofer).
+class _AvisoGps extends StatelessWidget {
+  const _AvisoGps(this.mensaje);
+  final String mensaje;
 
   @override
   Widget build(BuildContext context) {
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
-
-    Theme.of(context); // Rebuild semantic colors when the appearance changes.
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Más')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: [
-          const SeccionTitulo('Módulos'),
-          Card(
-            child: Column(
-              children: [
-                for (final m in modulos)
-                  ListTile(
-                    leading: Icon(m.iconoActivo, color: AppColors.primaryLight),
-                    title: Text(
-                      m.etiqueta,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => onAbrir(m),
-                  ),
-              ],
+    final m = mensaje.toLowerCase();
+    if (m.startsWith('gps de ruta detenido') ||
+        (m.startsWith('sin ruta activa') && m.contains('/ 0 '))) {
+      return const SizedBox.shrink();
+    }
+    final (
+      color,
+      icono,
+    ) = m.startsWith('gps activo') || m.startsWith('retorno confirmado')
+        ? (AppColors.success, Icons.gps_fixed)
+        : m.contains('sin permiso') ||
+              m.contains('activa el gps') ||
+              m.contains('detenido') ||
+              m.contains('no se pudo')
+        ? (AppColors.danger, Icons.gps_off)
+        : (AppColors.warning, Icons.gps_not_fixed);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        color: color.withValues(alpha: .10),
+        child: Row(
+          children: [
+            Icon(icono, size: 16, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                mensaje,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Funciones adicionales del usuario, agrupadas por área. Separado del perfil:
+/// aquí solo hay módulos de trabajo, nunca opciones de cuenta.
+class _MasScreen extends StatelessWidget {
+  const _MasScreen({required this.modulos, required this.onAbrir});
+  final List<Modulo> modulos;
+  final ValueChanged<Modulo> onAbrir;
+
+  static const _areas = <(String, Set<Modulo>)>[
+    (
+      'Operación',
+      {Modulo.misRutas, Modulo.monitoreo, Modulo.rutas, Modulo.pedidos},
+    ),
+    (
+      'Inventario y compras',
+      {
+        Modulo.inventario,
+        Modulo.retazos,
+        Modulo.bodega,
+        Modulo.catalogo,
+        Modulo.compras,
+        Modulo.ajustes,
+        Modulo.proveedores,
+      },
+    ),
+    ('Flota y administración', {Modulo.flota, Modulo.usuarios}),
+    ('Avisos', {Modulo.notificaciones}),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    Theme.of(context); // Rebuild semantic colors when the appearance changes.
+    final agrupados = [
+      for (final (titulo, miembros) in _areas)
+        (titulo, modulos.where(miembros.contains).toList()),
+      (
+        'Otros',
+        modulos.where((m) => !_areas.any((a) => a.$2.contains(m))).toList(),
+      ),
+    ].where((g) => g.$2.isNotEmpty);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        const Text(
+          'Más opciones',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Funciones adicionales habilitadas para tu usuario.',
+          style: TextStyle(color: AppColors.textMuted),
+        ),
+        for (final (titulo, lista) in agrupados) ...[
+          SeccionTitulo(titulo),
+          LayoutBuilder(
+            builder: (context, c) {
+              final columnas = c.maxWidth >= 520 ? 3 : 2;
+              final ancho = (c.maxWidth - 12 * (columnas - 1)) / columnas;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final m in lista)
+                    SizedBox(
+                      width: ancho,
+                      child: Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => onAbrir(m),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withValues(
+                                      alpha: .10,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    m.iconoActivo,
+                                    color: AppColors.primary,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    m.etiqueta,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -350,8 +502,6 @@ class _PerfilContenido extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Theme.of(context); // Rebuild semantic colors when the appearance changes.
-
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
     final u = sesion.usuario;

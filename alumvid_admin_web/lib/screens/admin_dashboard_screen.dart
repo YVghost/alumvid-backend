@@ -1,6 +1,5 @@
+import '../shared/destino_aviso.dart';
 import '../shared/notification_bell.dart';
-import '../modulos/catalogo/catalogo_modulo.dart';
-import '../modulos/compras/compras_modulo.dart';
 import '../modulos/flota/flota_modulo.dart';
 import '../modulos/ajustes/ajustes_modulo.dart';
 import '../modulos/notificaciones/notificaciones_modulo.dart';
@@ -183,6 +182,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    DestinoAviso.propio = _destinoAviso;
     PushService.sync().catchError((_) {});
     _inicializarDatos();
     _iniciarSuscripcionWebSocket();
@@ -194,8 +194,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  /// Avisos sin registro concreto abren la pestaña de su sección en el panel.
+  Future<bool?> _destinoAviso(BuildContext _, AvisoPush aviso) async {
+    if (aviso.registro != null) return null; // Detalle en panel lateral.
+    final tab = switch (aviso.seccion) {
+      'rutas' => 2,
+      'pedidos' => 3,
+      'bodega' => 5,
+      'inventario' || 'compras' => 6,
+      'ajustes' => 10,
+      _ => null,
+    };
+    if (tab == null) return false;
+    if (!mounted) return true;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _selectedTabIndex = tab);
+    return true;
+  }
+
   @override
   void dispose() {
+    if (DestinoAviso.propio == _destinoAviso) DestinoAviso.propio = null;
     _permissionTimer?.cancel();
     ApiService.currentIdentity.removeListener(_authorizationChanged);
     GatewayClient.sessionExpired.removeListener(_sessionExpired);
@@ -483,10 +502,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _seleccionarRuta(res);
 
       if (mounted) {
-        AppToast.success(
-          context,
-          'Ruta re-optimizada exitosamente con Google Routes API',
-        );
+        AppToast.success(context, 'Orden de paradas reoptimizado.');
       }
     } catch (e) {
       if (mounted) {
@@ -509,10 +525,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDState) => AlertDialog(
           backgroundColor: AppTheme.surface,
-          title: Text('Reasignar Chofer — ${ruta.codigoRuta}'),
+          title: Text('Reasignar chofer · ${ruta.codigoRuta}'),
           content: DropdownButtonFormField<String>(
             initialValue: choferIdSel,
-            decoration: const InputDecoration(labelText: 'Nuevo Chofer'),
+            decoration: const InputDecoration(labelText: 'Nuevo chofer'),
             dropdownColor: AppTheme.surfaceCard,
             items: _choferes.map((c) {
               return DropdownMenuItem(
@@ -534,7 +550,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, choferIdSel),
-              child: const Text('Asignar Chofer'),
+              child: const Text('Asignar chofer'),
             ),
           ],
         ),
@@ -563,9 +579,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        title: const Text('Iniciar Hoja de Ruta'),
+        title: const Text('Iniciar ruta'),
         content: Text(
-          '¿Desea marcar la ruta ${ruta.codigoRuta} como activa y en curso de despacho?',
+          '¿Marcar la ruta ${ruta.codigoRuta} como en curso? El chofer verá sus paradas activas.',
         ),
         actions: [
           TextButton(
@@ -577,7 +593,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               backgroundColor: AppTheme.statusEnCurso,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Iniciar Ruta Ahora'),
+            child: const Text('Iniciar ruta'),
           ),
         ],
       ),
@@ -603,7 +619,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        title: const Text('Cancelar Ruta'),
+        title: const Text('Cancelar ruta'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -627,7 +643,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               backgroundColor: AppTheme.statusAlerta,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmar Cancelación'),
+            child: const Text('Cancelar ruta'),
           ),
         ],
       ),
@@ -675,18 +691,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Map<String, String> get _titulosPestana {
     switch (_selectedTabIndex) {
-      case 14:
-        return {
-          'title': 'Catalogo',
-          'subtitle': 'Maestros, variantes y fotografia',
-        };
-      case 12:
-        return {
-          'title': 'Compras',
-          'subtitle': 'Compras y recepciones parciales',
-        };
       case 13:
-        return {'title': 'Flota', 'subtitle': 'Vehiculos y asignacion a rutas'};
+        return {'title': 'Flota', 'subtitle': 'Vehículos y asignación a rutas'};
       case 10:
         return {
           'title': 'Ajustes',
@@ -700,24 +706,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       case 9:
         return {
           'title': 'Proveedores',
-          'subtitle': 'Catalogo e historial de relaciones comerciales',
+          'subtitle': 'Datos de contacto e historial de compras',
         };
       case 8:
         return {
           'title': 'Centro de control',
-          'subtitle': 'Indicadores y reportes empresariales',
+          'subtitle': 'Indicadores para decidir sobre el negocio',
         };
       case 0:
         return {
-          'title': 'Monitoreo Cartográfico en Tiempo Real',
-          'subtitle':
-              'Supervisión satelital de rutas de distribución y telemetría GPS activa',
+          'title': 'Monitoreo en vivo',
+          'subtitle': 'Ubicación de los choferes y avance de las rutas activas',
         };
       case 1:
         return {
-          'title': 'Tablero Despachos',
-          'subtitle':
-              'Control y seguimiento operativo de rutas por estado de avance',
+          'title': 'Despachos',
+          'subtitle': 'Rutas organizadas por estado de avance',
         };
       case 2:
         return {
@@ -746,10 +750,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           'subtitle': 'Colaboradores, roles y auditoría de seguridad',
         };
       default:
-        return {
-          'title': 'AlumVid Logistics',
-          'subtitle': 'Sistema de Control Logístico',
-        };
+        return {'title': 'AlumVid', 'subtitle': 'Gestión integral'};
     }
   }
 
@@ -787,7 +788,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ? Column(
               children: [
                 SafeArea(bottom: false, child: _buildTopBar(movil: true)),
-                Expanded(child: _buildContenidoPestanaActiva()),
+                Expanded(
+                  child: CabeceraExterna(child: _buildContenidoPestanaActiva()),
+                ),
               ],
             )
           : _buildDesktopFullLayout(),
@@ -805,7 +808,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: Column(
             children: [
               _buildTopBar(),
-              Expanded(child: _buildContenidoPestanaActiva()),
+              Expanded(
+                child: CabeceraExterna(child: _buildContenidoPestanaActiva()),
+              ),
             ],
           ),
         ),
@@ -815,20 +820,51 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // BARRA LATERAL (SIDEBAR) SLIM & ELEGANTE - NO INVASIVA
   Widget _buildSlimSidebar({bool enMenu = false}) {
-    final entries = <(int, String, IconData, Color)>[
-      (8, 'Dashboards', Icons.space_dashboard_outlined, AppColors.lavender),
-      (6, 'Inventario', Icons.inventory_2_outlined, AppColors.sky),
-      (13, 'Flota', Icons.local_shipping_outlined, AppColors.sky),
-      (10, 'Ajustes', Icons.fact_check_outlined, AppColors.peach),
-      (11, 'Notificaciones', Icons.notifications_outlined, AppColors.sky),
-      (9, 'Proveedores', Icons.storefront_outlined, AppColors.mint),
-      (3, 'Pedidos', Icons.receipt_long_outlined, AppColors.lavender),
-      (5, 'Bodega', Icons.grid_view_outlined, AppColors.mint),
-      (2, 'Rutas y entregas', Icons.alt_route_outlined, AppColors.sky),
-      (0, 'Monitoreo', Icons.radar_outlined, AppColors.mint),
-      (1, 'Despachos', Icons.view_kanban_outlined, AppColors.peach),
-      if (_permisos.gestionaUsuarios)
-        (7, 'Usuarios', Icons.people_alt_outlined, AppColors.rose),
+    // Agrupado por área de trabajo: el orden sigue el flujo del negocio.
+    final grupos = <(String, List<(int, String, IconData, Color)>)>[
+      (
+        '',
+        [
+          (
+            8,
+            'Centro de control',
+            Icons.space_dashboard_outlined,
+            AppColors.lavender,
+          ),
+        ],
+      ),
+      (
+        'OPERACIÓN',
+        [
+          (3, 'Pedidos', Icons.receipt_long_outlined, AppColors.lavender),
+          (2, 'Rutas y entregas', Icons.alt_route_outlined, AppColors.sky),
+          (0, 'Monitoreo', Icons.radar_outlined, AppColors.mint),
+          (1, 'Despachos', Icons.view_kanban_outlined, AppColors.peach),
+        ],
+      ),
+      (
+        'INVENTARIO Y COMPRAS',
+        [
+          (6, 'Inventario', Icons.inventory_2_outlined, AppColors.sky),
+          (5, 'Bodega', Icons.grid_view_outlined, AppColors.mint),
+          (10, 'Ajustes', Icons.fact_check_outlined, AppColors.peach),
+          (9, 'Proveedores', Icons.storefront_outlined, AppColors.mint),
+          (13, 'Flota', Icons.local_shipping_outlined, AppColors.sky),
+        ],
+      ),
+      (
+        'ADMINISTRACIÓN',
+        [
+          if (_permisos.gestionaUsuarios)
+            (7, 'Usuarios', Icons.people_alt_outlined, AppColors.rose),
+          (
+            11,
+            'Notificaciones',
+            Icons.notifications_outlined,
+            AppColors.lavender,
+          ),
+        ],
+      ),
     ];
     final compact = !enMenu && MediaQuery.sizeOf(context).width < 1080;
     return Container(
@@ -841,7 +877,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(compact ? 16 : 22, 26, 16, 28),
+              padding: EdgeInsets.fromLTRB(compact ? 16 : 22, 22, 16, 12),
               child: Row(
                 children: [
                   Container(
@@ -888,95 +924,113 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ],
               ),
             ),
-            if (!compact)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'ESPACIO DE TRABAJO',
-                    style: TextStyle(
-                      color: AppColors.textDim,
-                      fontSize: 10,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
             Expanded(
               child: ListView(
                 key: const ValueKey('admin-navigation'),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
-                  for (final e in entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Tooltip(
-                        key: ValueKey('nav-${e.$2}'),
-                        message: compact ? e.$2 : '',
-                        child: Material(
-                          color: _selectedTabIndex == e.$1
-                              ? AppColors.primary.withValues(alpha: .10)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(13),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(13),
-                            onTap: () {
-                              setState(() => _selectedTabIndex = e.$1);
-                              if (enMenu) Navigator.of(context).pop();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: Apariencia.instancia.esOscuro
-                                          ? e.$4.withValues(alpha: .13)
-                                          : e.$4,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(
-                                      e.$3,
-                                      size: 19,
-                                      color: Apariencia.instancia.esOscuro
-                                          ? e.$4
-                                          : const Color(0xFF536078),
-                                    ),
+                  for (final g in grupos)
+                    if (g.$2.isNotEmpty) ...[
+                      if (g.$1.isNotEmpty)
+                        compact
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Divider(color: AppColors.border),
+                              )
+                            : Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  14,
+                                  12,
+                                  6,
+                                ),
+                                child: Text(
+                                  g.$1,
+                                  style: TextStyle(
+                                    color: AppColors.textDim,
+                                    fontSize: 10,
+                                    letterSpacing: 1.2,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                  if (!compact) ...[
-                                    const SizedBox(width: 11),
-                                    Expanded(
-                                      child: Text(
-                                        e.$2,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: _selectedTabIndex == e.$1
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          color: _selectedTabIndex == e.$1
-                                              ? AppColors.primary
-                                              : AppColors.textMuted,
+                                ),
+                              ),
+                      for (final e in g.$2)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Tooltip(
+                            key: ValueKey('nav-${e.$2}'),
+                            message: compact ? e.$2 : '',
+                            child: Material(
+                              color: _selectedTabIndex == e.$1
+                                  ? AppColors.primary.withValues(alpha: .10)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(13),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(13),
+                                onTap: () {
+                                  setState(() => _selectedTabIndex = e.$1);
+                                  if (enMenu) Navigator.of(context).pop();
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: Apariencia.instancia.esOscuro
+                                              ? e.$4.withValues(alpha: .13)
+                                              : e.$4,
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          e.$3,
+                                          size: 19,
+                                          color: Apariencia.instancia.esOscuro
+                                              ? e.$4
+                                              : const Color(0xFF536078),
                                         ),
                                       ),
-                                    ),
-                                    if (_selectedTabIndex == e.$1)
-                                      Icon(
-                                        Icons.chevron_right,
-                                        size: 16,
-                                        color: AppColors.primary,
-                                      ),
-                                  ],
-                                ],
+                                      if (!compact) ...[
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: Text(
+                                            e.$2,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight:
+                                                  _selectedTabIndex == e.$1
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: _selectedTabIndex == e.$1
+                                                  ? AppColors.primary
+                                                  : AppColors.textMuted,
+                                            ),
+                                          ),
+                                        ),
+                                        if (_selectedTabIndex == e.$1)
+                                          Icon(
+                                            Icons.chevron_right,
+                                            size: 16,
+                                            color: AppColors.primary,
+                                          ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                    ],
                 ],
               ),
             ),
@@ -1018,7 +1072,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Perfil y configuracion'),
+        title: const Text('Perfil y configuración'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1094,11 +1148,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           SizedBox(width: movil ? 4 : 20),
           const NotificationBell(),
-          IconButton(
-            tooltip: 'Actualizar datos',
-            onPressed: _inicializarDatos,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
+          // Solo monitoreo y despachos dependen de estos datos; los demás
+          // módulos tienen su propio botón o deslizan para actualizar.
+          if (_selectedTabIndex == 0 || _selectedTabIndex == 1)
+            IconButton(
+              tooltip: 'Actualizar rutas y ubicaciones',
+              onPressed: _inicializarDatos,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           if (!movil) ...[
             const SizedBox(width: 12),
             Container(height: 36, width: 1, color: AppColors.border),
@@ -1118,7 +1175,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               PopupMenuItem(enabled: false, child: Text(_currentUser.email)),
               const PopupMenuItem(
                 value: 'configuracion',
-                child: Text('Perfil y configuracion'),
+                child: Text('Perfil y configuración'),
               ),
               const PopupMenuItem(
                 value: 'clave',
@@ -1130,7 +1187,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               const PopupMenuItem(
                 value: 'logout',
-                child: Text('Cerrar Sesión'),
+                child: Text('Cerrar sesión'),
               ),
             ],
             child: Row(
@@ -1183,10 +1240,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // VISTA ACTIVA
   Widget _buildContenidoPestanaActiva() {
     switch (_selectedTabIndex) {
-      case 14:
-        return ConTemaAlumVid(child: CatalogoModulo(permisos: _permisos));
-      case 12:
-        return ConTemaAlumVid(child: ComprasModulo(permisos: _permisos));
       case 13:
         return ConTemaAlumVid(child: FlotaModulo(permisos: _permisos));
       case 10:
@@ -1289,9 +1342,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         : AppTheme.surface,
                   ),
                   child: Text(
-                    'Mapa Google Maps',
+                    'Mapa',
                     style: TextStyle(
-                      color: AppTheme.textMain,
+                      color: _mobileMapSubIndex == 0
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : AppTheme.textMain,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1311,9 +1366,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         : AppTheme.surface,
                   ),
                   child: Text(
-                    'Rutas y Paradas',
+                    'Rutas y paradas',
                     style: TextStyle(
-                      color: AppTheme.textMain,
+                      color: _mobileMapSubIndex == 1
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : AppTheme.textMain,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1357,7 +1414,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Color(0xFF161F30),
+            color: AppColors.cardHigh,
             border: Border(bottom: BorderSide(color: AppTheme.border)),
           ),
           child: Column(
@@ -1366,7 +1423,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Rutas y Despachos',
+                    'Rutas',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -1509,7 +1566,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Icon(Icons.inbox, size: 40, color: AppTheme.textDim),
             const SizedBox(height: 8),
             Text(
-              'No hay rutas en estado "$_filtroEstado"',
+              _filtroEstado == 'TODAS'
+                  ? 'No hay rutas en este período'
+                  : 'No hay rutas ${switch (_filtroEstado) {
+                      'EN_CURSO' => 'en curso',
+                      'PENDIENTE' => 'pendientes',
+                      'COMPLETADA' => 'completadas',
+                      _ => 'con este estado',
+                    }}',
               style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
             ),
           ],
@@ -1551,7 +1615,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               color: AppTheme.primaryLight,
             ),
             label: Text(
-              'Volver a Todas las Rutas',
+              'Volver a todas las rutas',
               style: TextStyle(color: AppTheme.primaryLight, fontSize: 12),
             ),
             onPressed: () {
@@ -1582,7 +1646,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             runSpacing: 4,
             children: [
               Text(
-                'Itinerario de Paradas (${ruta.paradas.length}):',
+                'Paradas (${ruta.paradas.length})',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -1601,7 +1665,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         color: AppTheme.primaryLight,
                       ),
                       label: Text(
-                        'Re-optimizar (Google Routes)',
+                        'Reoptimizar orden',
                         style: TextStyle(
                           fontSize: 11,
                           color: AppTheme.primaryLight,

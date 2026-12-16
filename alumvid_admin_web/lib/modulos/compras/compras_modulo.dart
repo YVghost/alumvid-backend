@@ -1,8 +1,20 @@
+import '../../shared/adaptable.dart';
 import '../proveedores/proveedores_modulo.dart' show mostrarFormularioProveedor;
 import 'package:flutter/material.dart';
 import '../../services/api_negocio.dart';
 import '../../shared/permisos.dart';
 import '../../shared/selector_producto.dart';
+import '../../shared/tema.dart';
+import '../../shared/ui.dart';
+
+/// Estados de compra y de recepción en lenguaje del negocio.
+String estadoCompra(String s) => switch (s) {
+  'PENDIENTE' => 'Por recibir',
+  'PARCIAL' => 'Recibida en parte',
+  'RECIBIDA' => 'Recibida',
+  'APLICADO' => 'Aplicada al inventario',
+  _ => humanizar(s),
+};
 
 class ComprasModulo extends StatefulWidget {
   const ComprasModulo({
@@ -42,7 +54,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
       if (!mounted) return;
       final reference = TextEditingController(),
           notes = TextEditingController();
-      String? supplier, error, purchaseId;
+      String? supplier, error, purchaseId, supplierError, linesError;
       bool busy = false;
       final lines = <Map<String, dynamic>>[];
       final command = Api.nuevoId();
@@ -50,7 +62,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, set) => AlertDialog(
-            title: const Text('Registrar recepci?n de compra'),
+            title: const Text('Nueva compra'),
             content: SizedBox(
               width: 560,
               child: SingleChildScrollView(
@@ -68,8 +80,14 @@ class _ComprasModuloState extends State<ComprasModulo> {
                             child: Text('${s['name']}'),
                           ),
                       ],
-                      onChanged: (v) => supplier = v,
-                      decoration: const InputDecoration(labelText: 'Proveedor'),
+                      onChanged: (v) => set(() {
+                        supplier = v;
+                        supplierError = null;
+                      }),
+                      decoration: InputDecoration(
+                        labelText: 'Proveedor *',
+                        errorText: supplierError,
+                      ),
                     ),
                     if (widget.permisos.usuario.can('SUPPLIERS_MANAGE'))
                       TextButton.icon(
@@ -85,6 +103,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
                                 set(() {
                                   suppliers.add(added);
                                   supplier = '${added['id']}';
+                                  supplierError = null;
                                 });
                               },
                       ),
@@ -92,7 +111,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
                       controller: reference,
                       maxLength: 150,
                       decoration: const InputDecoration(
-                        labelText: 'Referencia / comprobante',
+                        labelText: 'N.º de comprobante o referencia',
                       ),
                     ),
                     TextField(
@@ -102,10 +121,27 @@ class _ComprasModuloState extends State<ComprasModulo> {
                         labelText: 'Observaciones',
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Productos *',
+                        style: TextStyle(
+                          color: linesError != null
+                              ? AppColors.danger
+                              : AppColors.textMuted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                     for (final line in lines)
                       ListTile(
+                        contentPadding: EdgeInsets.zero,
                         title: Text('${line['name']}'),
-                        subtitle: Text('${line['quantity']} unidades'),
+                        subtitle: Text(
+                          '${line['quantity']} unidades'
+                          '${line['unitCost'] != null ? ' · ${fmtDinero(line['unitCost'] as num)} c/u' : ''}',
+                        ),
                         trailing: IconButton(
                           onPressed: busy
                               ? null
@@ -121,51 +157,83 @@ class _ComprasModuloState extends State<ComprasModulo> {
                               if (product == null || !ctx.mounted) return;
                               final qty = TextEditingController(text: '1');
                               final cost = TextEditingController();
+                              String? qtyError, costError;
                               final added = await showDialog<bool>(
                                 context: ctx,
-                                builder: (sub) => AlertDialog(
-                                  title: Text('${product['name']}'),
-                                  content: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      TextField(
-                                        controller: qty,
-                                        keyboardType: TextInputType.number,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Cantidad entera',
-                                        ),
-                                      ),
-                                      if (widget.permisos.usuario.can(
-                                        'COST_READ',
-                                      ))
+                                builder: (sub) => StatefulBuilder(
+                                  builder: (sub, setSub) => AlertDialog(
+                                    title: Text('${product['name']}'),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
                                         TextField(
-                                          controller: cost,
-                                          keyboardType:
-                                              const TextInputType.numberWithOptions(
-                                                decimal: true,
-                                              ),
-                                          decoration: const InputDecoration(
+                                          controller: qty,
+                                          autofocus: true,
+                                          keyboardType: TextInputType.number,
+                                          decoration: InputDecoration(
                                             labelText:
-                                                'Costo unitario USD (opcional)',
+                                                'Cantidad (piezas enteras) *',
+                                            errorText: qtyError,
                                           ),
                                         ),
+                                        if (widget.permisos.usuario.can(
+                                          'COST_READ',
+                                        ))
+                                          TextField(
+                                            controller: cost,
+                                            keyboardType:
+                                                const TextInputType.numberWithOptions(
+                                                  decimal: true,
+                                                ),
+                                            decoration: InputDecoration(
+                                              labelText:
+                                                  'Costo unitario USD (opcional)',
+                                              errorText: costError,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(sub),
+                                        child: const Text('Cancelar'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () {
+                                          final n = int.tryParse(
+                                            qty.text.trim(),
+                                          );
+                                          final c = cost.text.trim().isEmpty
+                                              ? 0
+                                              : double.tryParse(
+                                                  cost.text.replaceAll(
+                                                    ',',
+                                                    '.',
+                                                  ),
+                                                );
+                                          setSub(() {
+                                            qtyError = n == null || n < 1
+                                                ? 'Escribe un número entero mayor a 0'
+                                                : null;
+                                            costError = c == null || c < 0
+                                                ? 'Escribe un valor válido, por ejemplo 12.50'
+                                                : null;
+                                          });
+                                          if (qtyError == null &&
+                                              costError == null) {
+                                            Navigator.pop(sub, true);
+                                          }
+                                        },
+                                        child: const Text('Agregar'),
+                                      ),
                                     ],
                                   ),
-                                  actions: [
-                                    FilledButton(
-                                      onPressed: () {
-                                        if ((int.tryParse(qty.text) ?? 0) > 0) {
-                                          Navigator.pop(sub, true);
-                                        }
-                                      },
-                                      child: const Text('Agregar'),
-                                    ),
-                                  ],
                                 ),
                               );
                               if (added == true && ctx.mounted) {
-                                set(
-                                  () => lines.add({
+                                set(() {
+                                  linesError = null;
+                                  lines.add({
                                     'productId': product['id'],
                                     'name': product['name'],
                                     'quantity': int.parse(qty.text),
@@ -173,14 +241,32 @@ class _ComprasModuloState extends State<ComprasModulo> {
                                       'unitCost': double.tryParse(
                                         cost.text.replaceAll(',', '.'),
                                       ),
-                                  }),
-                                );
+                                  });
+                                });
                               }
                             },
                       icon: const Icon(Icons.add),
                       label: const Text('Agregar producto'),
                     ),
-                    if (error != null) Text(error!),
+                    if (linesError != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          linesError!,
+                          style: TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          error!,
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -194,8 +280,16 @@ class _ComprasModuloState extends State<ComprasModulo> {
                 onPressed: busy
                     ? null
                     : () async {
-                        if (supplier == null || lines.isEmpty) {
-                          set(() => error = 'Selecciona proveedor y productos');
+                        set(() {
+                          supplierError = supplier == null
+                              ? 'Selecciona el proveedor'
+                              : null;
+                          linesError = lines.isEmpty
+                              ? 'Agrega al menos un producto'
+                              : null;
+                          error = null;
+                        });
+                        if (supplierError != null || linesError != null) {
                           return;
                         }
                         set(() => busy = true);
@@ -221,12 +315,12 @@ class _ComprasModuloState extends State<ComprasModulo> {
                           if (ctx.mounted) {
                             set(() {
                               busy = false;
-                              error = '$e';
+                              error = limpiarError(e);
                             });
                           }
                         }
                       },
-                child: const Text('Guardar ficha y recibir material'),
+                child: const Text('Guardar y recibir material'),
               ),
             ],
           ),
@@ -237,11 +331,7 @@ class _ComprasModuloState extends State<ComprasModulo> {
         if (purchaseId != null && mounted) await _open(purchaseId!);
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
-      }
+      if (mounted) avisoError(context, e);
     }
   }
 
@@ -257,72 +347,116 @@ class _ComprasModuloState extends State<ComprasModulo> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Recepciones e historial'),
+    appBar: barraModulo(
+      context,
+      titulo: 'Recepciones e historial',
       actions: [
-        IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+        IconButton(
+          tooltip: 'Actualizar',
+          onPressed: _refresh,
+          icon: const Icon(Icons.refresh),
+        ),
       ],
     ),
     floatingActionButton: widget.permisos.usuario.can('PURCHASES_CREATE')
         ? FloatingActionButton.extended(
             onPressed: _new,
             icon: const Icon(Icons.add),
-            label: const Text('Nueva recepci?n'),
+            label: const Text('Nueva compra'),
           )
         : null,
     body: FutureBuilder<dynamic>(
       future: _future,
       builder: (context, s) {
-        if (s.hasError) return Center(child: Text('${s.error}'));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (s.hasError) {
+          return VistaError(
+            mensaje: limpiarError(s.error!),
+            onReintentar: _refresh,
+          );
+        }
+        if (!s.hasData) return const CargandoLista();
         final rows = s.data['items'] as List;
+        final total = (s.data['total'] as num?) ?? rows.length;
+        if (rows.isEmpty && _page == 0) {
+          return const VistaVacia(
+            icono: Icons.move_to_inbox_outlined,
+            titulo: 'Aún no hay compras registradas',
+            mensaje:
+                'Registra una compra para ingresar material al inventario.',
+          );
+        }
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
           children: [
             for (final r in rows)
-              Card(
-                child: ListTile(
-                  title: Text('Compra ${r['number']} - ${r['supplier_name']}'),
-                  subtitle: Text('${r['state']} / ${r['reference']}'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open('${r['id']}'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    title: Text(
+                      'Compra N.º ${r['number']} · ${r['supplier_name']}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      [
+                        if ('${r['reference'] ?? ''}'.isNotEmpty)
+                          'Ref. ${r['reference']}',
+                        if (r['created_at'] != null)
+                          fmtFecha(aFecha(r['created_at'])),
+                      ].join(' · '),
+                    ),
+                    trailing: EstadoChip(
+                      '${r['state']}',
+                      texto: estadoCompra('${r['state']}'),
+                    ),
+                    onTap: () => _open('${r['id']}'),
+                  ),
                 ),
               ),
-            if (rows.isEmpty)
-              const ListTile(title: Text('A?n no hay recepciones registradas')),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  onPressed: _page == 0
-                      ? null
-                      : () {
-                          setState(() {
-                            _page--;
-                            _load();
-                          });
-                        },
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Text('${_page + 1}'),
-                IconButton(
-                  onPressed: (_page + 1) * 25 >= (s.data['total'] as num)
-                      ? null
-                      : () {
-                          setState(() {
-                            _page++;
-                            _load();
-                          });
-                        },
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
+            if (total > 25)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    onPressed: _page == 0
+                        ? null
+                        : () {
+                            setState(() {
+                              _page--;
+                              _load();
+                            });
+                          },
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text('Página ${_page + 1} de ${(total / 25).ceil()}'),
+                  IconButton(
+                    onPressed: (_page + 1) * 25 >= total
+                        ? null
+                        : () {
+                            setState(() {
+                              _page++;
+                              _load();
+                            });
+                          },
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
           ],
         );
       },
     ),
   );
+}
+
+/// Detalle de una compra con sus recepciones (lo abren también los avisos).
+class CompraDetalle extends StatelessWidget {
+  const CompraDetalle({super.key, required this.id, required this.permisos});
+  final String id;
+  final Permisos permisos;
+  @override
+  Widget build(BuildContext context) =>
+      _PurchaseDetail(id: id, permisos: permisos);
 }
 
 class _PurchaseDetail extends StatefulWidget {
@@ -354,22 +488,17 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
       final pending = (result['lines'] as List)
           .where((l) => l['state'] != 'APLICADO')
           .toList();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result['state'] == 'APLICADO'
-                ? 'Recepcion aplicada al inventario'
-                : 'Recepcion pendiente: ${pending.map((l) => l['last_error'] ?? 'Sin confirmar').join('; ')}',
-          ),
-        ),
-      );
+      if (result['state'] == 'APLICADO') {
+        avisoOk(context, 'Material ingresado al inventario');
+      } else {
+        avisoError(
+          context,
+          'La recepción quedó pendiente: ${pending.map((l) => l['last_error'] ?? 'sin confirmar').join('; ')}',
+        );
+      }
       setState(_load);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
-      }
+      if (mounted) avisoError(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -393,11 +522,7 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
         height.text = '${format['fullHeightCm'] ?? ''}';
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
-      }
+      if (mounted) avisoError(context, e);
       return;
     }
     if (!mounted) return;
@@ -407,12 +532,12 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
     String? positive(String? v) =>
         (double.tryParse((v ?? '').replaceAll(',', '.')) ?? 0) > 0
         ? null
-        : 'Medida positiva requerida';
+        : 'Escribe una medida mayor a 0';
     final receipt = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Recepcion parcial'),
+          title: const Text('Recibir material'),
           content: SizedBox(
             width: 420,
             child: Form(
@@ -420,19 +545,24 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '${line['product_name']} / pendiente ${line['quantity'] - line['received']}',
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${line['product_name']} · faltan ${line['quantity'] - line['received']} por recibir',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
+                  const SizedBox(height: 8),
                   TextFormField(
                     controller: qty,
                     decoration: const InputDecoration(
-                      labelText: 'Cantidad fisica (max. 200 por lote)',
+                      labelText: 'Cantidad recibida (máx. 200 por lote) *',
                     ),
                     keyboardType: TextInputType.number,
                     validator: (v) {
                       final n = int.tryParse(v ?? '');
                       return n == null || n < 1 || n > 200
-                          ? 'Indica un entero de 1 a 200'
+                          ? 'Escribe un número entero de 1 a 200'
                           : null;
                     },
                   ),
@@ -440,17 +570,18 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
                     controller: location,
                     maxLength: 100,
                     decoration: const InputDecoration(
-                      labelText: 'Ubicacion de recepcion',
+                      labelText: 'Ubicación en bodega *',
+                      hintText: 'Ej.: A1',
                     ),
                     validator: (v) => (v ?? '').trim().isEmpty
-                        ? 'Indica una ubicacion'
+                        ? 'Indica dónde se guardará el material'
                         : null,
                   ),
                   if (format != null && format['kind'] == 'ALUMINIO')
                     TextFormField(
                       controller: length,
                       decoration: const InputDecoration(
-                        labelText: 'Largo real (m)',
+                        labelText: 'Largo real (m) *',
                       ),
                       validator: positive,
                     ),
@@ -458,19 +589,26 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
                     TextFormField(
                       controller: width,
                       decoration: const InputDecoration(
-                        labelText: 'Ancho real (cm)',
+                        labelText: 'Ancho real (cm) *',
                       ),
                       validator: positive,
                     ),
                     TextFormField(
                       controller: height,
                       decoration: const InputDecoration(
-                        labelText: 'Alto real (cm)',
+                        labelText: 'Alto real (cm) *',
                       ),
                       validator: positive,
                     ),
                   ],
-                  if (error != null) Text(error!),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        error!,
+                        style: TextStyle(color: AppColors.danger),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -514,12 +652,12 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
                         if (ctx.mounted) {
                           set(() {
                             busy = false;
-                            error = '$e';
+                            error = limpiarError(e);
                           });
                         }
                       }
                     },
-              child: const Text('Registrar y aplicar'),
+              child: const Text('Registrar ingreso'),
             ),
           ],
         ),
@@ -534,22 +672,69 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
     body: FutureBuilder<dynamic>(
       future: _future,
       builder: (context, s) {
-        if (s.hasError) return Center(child: Text('${s.error}'));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (s.hasError) {
+          return VistaError(
+            mensaje: limpiarError(s.error!),
+            onReintentar: () => setState(_load),
+          );
+        }
+        if (!s.hasData) return const CargandoLista(items: 3);
         final p = s.data;
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              '${p['supplier_name']} / ${p['state']}',
-              style: Theme.of(context).textTheme.titleLarge,
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${p['supplier_name']}',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if ('${p['reference'] ?? ''}'.isNotEmpty)
+                        Text(
+                          'Ref. ${p['reference']}',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                    ],
+                  ),
+                ),
+                EstadoChip(
+                  '${p['state']}',
+                  texto: estadoCompra('${p['state']}'),
+                ),
+              ],
             ),
+            const SeccionTitulo('Productos'),
             for (final l in p['lines'])
               Card(
                 child: ListTile(
-                  title: Text('${l['product_code']} - ${l['product_name']}'),
-                  subtitle: Text(
-                    'Recibido ${l['received']} de ${l['quantity']}${l.containsKey('unit_cost') ? ' / USD ${l['unit_cost'] ?? 'sin costo'}' : ''}',
+                  title: Text('${l['product_code']} · ${l['product_name']}'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: (l['quantity'] as num) > 0
+                            ? ((l['received'] as num) / (l['quantity'] as num))
+                                  .clamp(0, 1)
+                                  .toDouble()
+                            : 0,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(4),
+                        color: AppColors.success,
+                        backgroundColor: AppColors.cardHigh,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Recibido ${l['received']} de ${l['quantity']}'
+                        '${l.containsKey('unit_cost') ? ' · ${l['unit_cost'] == null ? 'sin costo' : '${fmtDinero(aNum(l['unit_cost']))} c/u'}' : ''}',
+                      ),
+                    ],
                   ),
                   trailing:
                       widget.permisos.usuario.can('STOCK_RECEIVE') &&
@@ -563,18 +748,26 @@ class _PurchaseDetailState extends State<_PurchaseDetail> {
                       : null,
                 ),
               ),
-            const Divider(),
-            const Text('Recepciones registradas'),
+            const SeccionTitulo('Ingresos registrados'),
+            if ((p['receipts'] as List).isEmpty)
+              Text(
+                'Todavía no se ha recibido material de esta compra.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
             for (final r in p['receipts'])
               ListTile(
-                title: Text('${r['state']}'),
-                subtitle: Text('${r['created_at']}'),
+                contentPadding: EdgeInsets.zero,
+                leading: EstadoChip(
+                  '${r['state']}',
+                  texto: estadoCompra('${r['state']}'),
+                ),
+                title: Text(fmtFecha(aFecha(r['created_at']))),
                 trailing:
                     widget.permisos.usuario.can('STOCK_RECEIVE') &&
                         r['state'] != 'APLICADO'
                     ? TextButton(
                         onPressed: _busy ? null : () => _apply('${r['id']}'),
-                        child: const Text('Reintentar aplicacion'),
+                        child: const Text('Reintentar ingreso'),
                       )
                     : null,
               ),

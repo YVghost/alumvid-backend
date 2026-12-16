@@ -108,14 +108,14 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
   Color _obtenerColorEstado(String estado) {
     switch (estado) {
       case 'PENDIENTE':
-        return const Color(0xFFFBBF24);
+        return AppColors.warning;
       case 'EN_CURSO':
-        return const Color(0xFF60A5FA);
+        return AppColors.info;
       case 'ENTREGADO':
       case 'COMPLETADA':
-        return const Color(0xFF34D399);
+        return AppColors.success;
       case 'CANCELADA':
-        return const Color(0xFFFB7185);
+        return AppColors.danger;
       default:
         return AppColors.textMuted;
     }
@@ -314,8 +314,8 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                                 : 0.0,
                             minHeight: 6,
                             backgroundColor: AppColors.card,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF34D399),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.success,
                             ),
                           ),
                         ),
@@ -338,12 +338,12 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                   ),
 
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     'DESTINOS DE ENTREGA DE ESTA RUTA',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF60A5FA),
+                      color: AppColors.info,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -359,14 +359,14 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE11D48).withValues(alpha: 0.1),
-                        border: Border.all(color: const Color(0xFFE11D48)),
+                        color: AppColors.danger.withValues(alpha: 0.1),
+                        border: Border.all(color: AppColors.danger),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         _error!,
-                        style: const TextStyle(
-                          color: Color(0xFFFB7185),
+                        style: TextStyle(
+                          color: AppColors.danger,
                           fontSize: 12,
                         ),
                       ),
@@ -378,7 +378,7 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                       alignment: Alignment.centerRight,
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF60A5FA),
+                          foregroundColor: AppColors.info,
                           side: BorderSide(color: AppColors.primary),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -389,12 +389,12 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                           ),
                         ),
                         icon: _optimizando
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 12,
                                 height: 12,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Color(0xFF60A5FA),
+                                  color: AppColors.info,
                                 ),
                               )
                             : const Icon(Icons.auto_mode_rounded, size: 14),
@@ -444,7 +444,7 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                             color: esEnCurso
                                 ? AppColors.primary
                                 : esEntregado
-                                ? const Color(0xFF059669).withValues(alpha: 0.4)
+                                ? AppColors.success.withValues(alpha: 0.4)
                                 : AppColors.card,
                             width: esEnCurso ? 1.8 : 1.0,
                           ),
@@ -579,10 +579,10 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                                           ),
                                           child: Row(
                                             children: [
-                                              const Icon(
+                                              Icon(
                                                 Icons.inventory_2_outlined,
                                                 size: 14,
-                                                color: Color(0xFF60A5FA),
+                                                color: AppColors.info,
                                               ),
                                               const SizedBox(width: 6),
                                               Expanded(
@@ -618,23 +618,23 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                                     vertical: 8,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF059669)
+                                    color: AppColors.success
                                         .withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
                                         Icons.check_circle,
-                                        color: Color(0xFF34D399),
+                                        color: AppColors.success,
                                         size: 16,
                                       ),
                                       SizedBox(width: 6),
                                       Text(
                                         'Entrega Finalizada y Documentada con e-PoD',
                                         style: TextStyle(
-                                          color: Color(0xFF34D399),
+                                          color: AppColors.success,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -652,27 +652,27 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                                         vertical: 8,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFEF4444)
+                                        color: AppColors.danger
                                             .withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                          color: const Color(0xFFEF4444)
+                                          color: AppColors.danger
                                               .withValues(alpha: 0.3),
                                         ),
                                       ),
                                       child: Row(
                                         children: [
-                                          const Icon(
+                                          Icon(
                                             Icons.report_problem_outlined,
-                                            color: Color(0xFFEF4444),
+                                            color: AppColors.danger,
                                             size: 16,
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: Text(
                                               'Parada Fallida: ${d['comentarios'] ?? "No concretada"}',
-                                              style: const TextStyle(
-                                                color: Color(0xFFFCA5A5),
+                                              style: TextStyle(
+                                                color: AppColors.danger,
                                                 fontSize: 11,
                                               ),
                                             ),
@@ -687,8 +687,8 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                                         style: OutlinedButton.styleFrom(
                                           foregroundColor:
                                               AppColors.primaryLight,
-                                          side: const BorderSide(
-                                            color: Color(0xFF0284C7),
+                                          side: BorderSide(
+                                            color: AppColors.info,
                                           ),
                                           padding: const EdgeInsets.symmetric(
                                             vertical: 9,
@@ -721,9 +721,9 @@ class _DetalleRutaScreenState extends State<DetalleRutaScreen> {
                                   child: ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: esEnCurso
-                                          ? const Color(0xFF0284C7)
+                                          ? AppColors.info
                                           : AppColors.primary,
-                                      foregroundColor: Colors.white,
+                                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 10,
                                       ),

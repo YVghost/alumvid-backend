@@ -38,10 +38,12 @@ if (releaseRequested && !signingFile.exists()) throw GradleException("Release re
 
 android {
     namespace = "com.alumvid.mobile"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 21 requiere compilar con el SDK 36.
+    compileSdk = maxOf(flutter.compileSdkVersion, 36)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -82,4 +84,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

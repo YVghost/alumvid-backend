@@ -24,8 +24,9 @@ class BodegaModulo extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Bodega'),
+        appBar: barraModulo(
+          context,
+          titulo: 'Bodega',
           bottom: const TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
@@ -693,8 +694,12 @@ class _EspacioFormState extends State<_EspacioForm> {
       avisoError(context, 'Indica el código del espacio');
       return;
     }
-    final capacity=double.tryParse(_capacidad.text.replaceAll(',', '.'));
-    if(_capacidad.text.trim().isNotEmpty&&(capacity==null||!capacity.isFinite||capacity<=0)){avisoError(context,'Indica una capacidad positiva valida');return;}
+    final capacity = double.tryParse(_capacidad.text.replaceAll(',', '.'));
+    if (_capacidad.text.trim().isNotEmpty &&
+        (capacity == null || !capacity.isFinite || capacity <= 0)) {
+      avisoError(context, 'Indica una capacidad positiva valida');
+      return;
+    }
     setState(() => _enviando = true);
     try {
       await Api.guardarEspacio(

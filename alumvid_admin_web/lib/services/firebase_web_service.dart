@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 
 /// Client configuration supplied at build time, never server credentials.
 class FirebaseWebService {
-  static const vapidPublicKey = String.fromEnvironment('FIREBASE_VAPID_PUBLIC_KEY');
+  static const vapidPublicKey = String.fromEnvironment(
+    'FIREBASE_VAPID_PUBLIC_KEY',
+  );
   static const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const appId = String.fromEnvironment('FIREBASE_APP_ID');
   static const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');

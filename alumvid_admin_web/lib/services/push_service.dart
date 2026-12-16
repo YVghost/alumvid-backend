@@ -9,14 +9,147 @@ import 'api_negocio.dart';
 import 'api_service.dart';
 import 'firebase_web_service.dart';
 
+/// Lo que un aviso necesita para mostrarse, abrir su destino y, si aplica, resolverse.
+/// Llega igual desde un push de Firebase, una notificación local o una fila de la bandeja.
+class AvisoPush {
+  const AvisoPush({
+    this.id,
+    required this.titulo,
+    required this.cuerpo,
+    required this.link,
+    this.tipo = 'INFO',
+    this.accion,
+    this.sujeto,
+    this.resuelto = false,
+    String? etiquetaBandeja,
+  }) : _tag = etiquetaBandeja;
+  final String? id;
+  final String titulo;
+  final String cuerpo;
+
+  /// Ruta interna `/seccion/id` (por ejemplo `/pedidos/{id}`).
+  final String link;
+
+  /// INFO (desaparece al revisarse), ACCION (sigue hasta resolverse) o SEGUIMIENTO.
+  final String tipo;
+
+  /// Acción pendiente: AJUSTE_DECIDIR, AJUSTE_APLICAR, ESPACIO_DECIDIR, RECEPCION_APLICAR, STOCK_REPONER.
+  final String? accion;
+
+  /// Registro afectado, `tipo:id` (por ejemplo `ajuste:{id}`).
+  final String? sujeto;
+
+  /// Seguimiento que ya llegó a su estado final (entregado, cancelado, completado).
+  final bool resuelto;
+  final String? _tag;
+
+  bool get requiereAccion => tipo == 'ACCION';
+  bool get enSeguimiento => tipo == 'SEGUIMIENTO';
+
+  /// Identificador de la notificación en la barra del teléfono (igual que el servidor).
+  String get tag =>
+      _tag ??
+      (enSeguimiento && sujeto != null
+          ? sujeto!
+          : requiereAccion && sujeto != null
+          ? '$accion:$sujeto'
+          : (id ?? link));
+
+  /// Id del registro sobre el que se actúa (la parte final de `sujeto`).
+  String? get idSujeto {
+    final s = sujeto;
+    if (s == null || !s.contains(':')) return null;
+    return s.substring(s.indexOf(':') + 1);
+  }
+
+  List<String> get _partes =>
+      link.split('/').where((p) => p.trim().isNotEmpty).toList();
+
+  /// Sección de la app que abre el aviso (pedidos, rutas, inventario...).
+  String get seccion => _partes.isEmpty ? 'notificaciones' : _partes.first;
+
+  /// Registro concreto dentro de la sección, si el aviso apunta a uno.
+  String? get registro => _partes.length > 1 ? _partes[1] : null;
+
+  factory AvisoPush.desdeMensaje(RemoteMessage m) => AvisoPush.desdeDatos(
+    m.data.map((k, v) => MapEntry(k, '${v ?? ''}')),
+    titulo: m.notification?.title,
+    cuerpo: m.notification?.body,
+  );
+
+  /// Datos del push (`notificationId`, `link`, `title`, `body`, `kind`, `action`, `subject`, `tag`).
+  factory AvisoPush.desdeDatos(
+    Map<String, String> d, {
+    String? titulo,
+    String? cuerpo,
+  }) {
+    String texto(String k) => (d[k] ?? '').trim();
+    String? opcional(String k) => texto(k).isEmpty ? null : texto(k);
+    final screen = texto('screen');
+    return AvisoPush(
+      id: opcional('notificationId'),
+      titulo: texto('title').isNotEmpty
+          ? texto('title')
+          : (titulo ?? 'AlumVid'),
+      cuerpo: texto('body').isNotEmpty ? texto('body') : (cuerpo ?? ''),
+      link: texto('link').isNotEmpty
+          ? texto('link')
+          : (screen.isEmpty ? '/notificaciones' : '/$screen'),
+      tipo: opcional('kind') ?? 'INFO',
+      accion: opcional('action'),
+      sujeto: opcional('subject'),
+      resuelto: texto('resolved') == 'true',
+      etiquetaBandeja: opcional('tag'),
+    );
+  }
+
+  factory AvisoPush.desdeFila(Map<dynamic, dynamic> r) => AvisoPush(
+    id: r['id']?.toString(),
+    titulo: '${r['title'] ?? 'Aviso'}',
+    cuerpo: '${r['body'] ?? ''}',
+    link: '${r['link'] ?? ''}',
+    tipo: '${r['kind'] ?? 'INFO'}',
+    accion: r['action']?.toString(),
+    sujeto: r['subject']?.toString(),
+    resuelto: r['resolved'] == true,
+  );
+
+  /// Para guardar el aviso dentro de una notificación local y recuperarlo al tocarla.
+  Map<String, String> aDatos() => {
+    'notificationId': ?id,
+    'title': titulo,
+    'body': cuerpo,
+    'link': link,
+    'kind': tipo,
+    'action': ?accion,
+    'subject': ?sujeto,
+    'resolved': '$resuelto',
+    'tag': tag,
+  };
+}
+
 /// Push is opt-in and bound to a live AlumVid session. Internal inbox works without it.
 class PushService {
   static StreamSubscription<String>? _refresh;
   static StreamSubscription<RemoteMessage>? _foreground;
   static final changes = ValueNotifier<int>(0);
+
+  /// Sube cuando un aviso se marca como leído: contador y bandeja se recargan en silencio.
+  static final leidos = ValueNotifier<int>(0);
   static bool _binding = false;
-  static final openRequested = ValueNotifier<bool>(false);
+
+  /// Aviso que el usuario tocó en la bandeja del teléfono/navegador: falta abrir su destino.
+  static final pendiente = ValueNotifier<AvisoPush?>(null);
+
+  /// Último aviso recibido con la app abierta (se muestra dentro de la app).
+  static final entrante = ValueNotifier<AvisoPush?>(null);
+
+  /// La app móvil lo pone en `true`: ella misma dibuja los avisos en la barra del teléfono
+  /// y la app no muestra además el mensaje interno.
+  static bool bandejaDelSistema = false;
   static StreamSubscription<RemoteMessage>? _opened;
+  static bool _inicialLeido = false;
+  static bool _webEscuchando = false;
   static Future<String> _installation() async {
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString('alumvid_push_installation');
@@ -68,7 +201,13 @@ class PushService {
     _binding = true;
     try {
       final messaging = FirebaseMessaging.instance;
-      if (kIsWeb) await configureFirebaseWorker();
+      if (kIsWeb) {
+        await configureFirebaseWorker();
+        if (!_webEscuchando) {
+          _webEscuchando = true;
+          escucharAvisosWeb((d) => pendiente.value = AvisoPush.desdeDatos(d));
+        }
+      }
       await messaging.setAutoInitEnabled(true);
       final settings = await messaging.getNotificationSettings();
       if (settings.authorizationStatus != AuthorizationStatus.authorized &&
@@ -87,14 +226,20 @@ class PushService {
         _bind(token).catchError((_) {});
       });
       _opened ??= FirebaseMessaging.onMessageOpenedApp.listen(
-        (_) => openRequested.value = true,
+        (m) => pendiente.value = AvisoPush.desdeMensaje(m),
       );
-      if (await messaging.getInitialMessage() != null) {
-        openRequested.value = true;
+      // App cerrada: el toque que la abrió se entrega una sola vez.
+      if (!_inicialLeido) {
+        _inicialLeido = true;
+        final inicial = await messaging.getInitialMessage();
+        if (inicial != null) pendiente.value = AvisoPush.desdeMensaje(inicial);
       }
-      _foreground ??= FirebaseMessaging.onMessage.listen(
-        (_) => changes.value++,
-      );
+      _foreground ??= FirebaseMessaging.onMessage.listen((m) {
+        changes.value++;
+        // Las órdenes de "quitar de la barra" no son avisos para el usuario.
+        if (m.data['type'] == 'dismiss') return;
+        entrante.value = AvisoPush.desdeMensaje(m);
+      });
     } finally {
       _binding = false;
     }

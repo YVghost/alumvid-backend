@@ -1,3 +1,4 @@
+import '../../shared/adaptable.dart';
 import '../../shared/identificacion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,8 +84,9 @@ class _ProveedoresModuloState extends State<ProveedoresModulo> {
       return const Center(child: Text('Sin acceso a proveedores'));
     }
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Proveedores'),
+      appBar: barraModulo(
+        context,
+        titulo: 'Proveedores',
         actions: [
           IconButton(
             onPressed: _busy ? null : _load,

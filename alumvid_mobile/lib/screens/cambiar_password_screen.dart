@@ -138,11 +138,11 @@ class _CambiarPasswordScreenState extends State<CambiarPasswordScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF3B82F6), width: 2),
+                  border: Border.all(color: AppColors.info, width: 2),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.lock_reset,
-                  color: Color(0xFF60A5FA),
+                  color: AppColors.info,
                   size: 36,
                 ),
               ),
@@ -182,17 +182,17 @@ class _CambiarPasswordScreenState extends State<CambiarPasswordScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline,
-                        color: Color(0xFFFB7185),
+                        color: AppColors.danger,
                         size: 18,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _errorMensaje!,
-                          style: const TextStyle(
-                            color: Color(0xFFFB7185),
+                          style: TextStyle(
+                            color: AppColors.danger,
                             fontSize: 12,
                           ),
                         ),
@@ -217,9 +217,9 @@ class _CambiarPasswordScreenState extends State<CambiarPasswordScreen> {
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: AppColors.border),
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.key,
-                    color: Color(0xFF60A5FA),
+                    color: AppColors.info,
                     size: 20,
                   ),
                   suffixIcon: IconButton(
@@ -252,9 +252,9 @@ class _CambiarPasswordScreenState extends State<CambiarPasswordScreen> {
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: AppColors.border),
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.check_circle_outline,
-                    color: Color(0xFF60A5FA),
+                    color: AppColors.info,
                     size: 20,
                   ),
                 ),
@@ -265,7 +265,7 @@ class _CambiarPasswordScreenState extends State<CambiarPasswordScreen> {
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),

@@ -1,3 +1,4 @@
+import '../../shared/adaptable.dart';
 import '../../shared/ui.dart' show fmtNum, aNum;
 import '../inventario/inventario_modulo.dart' show categoriasProducto;
 import 'dart:typed_data';
@@ -107,8 +108,9 @@ class _CatalogoModuloState extends State<CatalogoModulo> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Productos y existencias'),
+    appBar: barraModulo(
+      context,
+      titulo: 'Productos y existencias',
       actions: [
         IconButton(
           tooltip: _cards ? 'Vista de tabla' : 'Vista de tarjetas',

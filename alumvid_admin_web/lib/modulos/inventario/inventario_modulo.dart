@@ -134,8 +134,9 @@ class _ExistenciasModuloState extends State<ExistenciasModulo>
     Theme.of(context); // Rebuild semantic colors when the appearance changes.
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inventario'),
+      appBar: barraModulo(
+        context,
+        titulo: 'Inventario',
         bottom: widget.conRetazos
             ? TabBar(
                 controller: _tabs,
@@ -408,8 +409,9 @@ class InventarioModulo extends StatelessWidget {
     return DefaultTabController(
       length: receiving ? 3 : 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Inventario'),
+        appBar: barraModulo(
+          context,
+          titulo: 'Inventario',
           bottom: TabBar(
             isScrollable: true,
             tabs: [
@@ -429,12 +431,15 @@ class InventarioModulo extends StatelessWidget {
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            CatalogoModulo(permisos: permisos),
-            PiezasModulo(permisos: permisos),
-            if (receiving) ComprasModulo(permisos: permisos),
-          ],
+        // Cada pestaña ya se identifica por su etiqueta: sin títulos repetidos.
+        body: CabeceraExterna(
+          child: TabBarView(
+            children: [
+              CatalogoModulo(permisos: permisos),
+              PiezasModulo(permisos: permisos),
+              if (receiving) ComprasModulo(permisos: permisos),
+            ],
+          ),
         ),
       ),
     );

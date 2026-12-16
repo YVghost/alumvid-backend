@@ -24,7 +24,7 @@ class EpodScreen extends StatefulWidget {
 class _EpodScreenState extends State<EpodScreen> {
   final SignatureController _signatureController = SignatureController(
     penStrokeWidth: 3,
-    penColor: const Color(0xFF60A5FA),
+    penColor: AppColors.info,
     exportBackgroundColor: AppColors.background,
   );
 
@@ -118,9 +118,9 @@ class _EpodScreenState extends State<EpodScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.photo_library_rounded,
-                  color: Color(0xFF34D399),
+                  color: AppColors.success,
                 ),
                 title: Text(
                   'Elegir de Galería',
@@ -249,7 +249,7 @@ class _EpodScreenState extends State<EpodScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: _fotoBytes != null
-                        ? const Color(0xFF10B981)
+                        ? AppColors.success
                         : AppColors.card,
                     width: _fotoBytes != null ? 1.5 : 1.0,
                   ),
@@ -268,7 +268,7 @@ class _EpodScreenState extends State<EpodScreen> {
                                 children: [
                                   Icon(
                                     Icons.check_circle_rounded,
-                                    color: Color(0xFF34D399),
+                                    color: AppColors.success,
                                     size: 36,
                                   ),
                                   SizedBox(height: 6),
@@ -291,7 +291,7 @@ class _EpodScreenState extends State<EpodScreen> {
                           children: [
                             Icon(
                               Icons.camera_alt_rounded,
-                              color: Color(0xFF60A5FA),
+                              color: AppColors.info,
                               size: 36,
                             ),
                             SizedBox(height: 8),
@@ -331,14 +331,14 @@ class _EpodScreenState extends State<EpodScreen> {
                   ),
                 ),
                 TextButton.icon(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.clear_rounded,
                     size: 14,
-                    color: Color(0xFFFB7185),
+                    color: AppColors.danger,
                   ),
-                  label: const Text(
+                  label: Text(
                     'Limpiar',
-                    style: TextStyle(color: Color(0xFFFB7185), fontSize: 12),
+                    style: TextStyle(color: AppColors.danger, fontSize: 12),
                   ),
                   onPressed: () => _signatureController.clear(),
                 ),
@@ -410,8 +410,8 @@ class _EpodScreenState extends State<EpodScreen> {
             ElevatedButton.icon(
               onPressed: _enviando ? null : _finalizarEntrega,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.success,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),

@@ -359,7 +359,7 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
               children: [
                 Icon(
                   Icons.report_problem_rounded,
-                  color: Color(0xFFEF4444),
+                  color: AppColors.danger,
                   size: 22,
                 ),
                 SizedBox(width: 8),
@@ -388,7 +388,7 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                       value: m,
                       // ignore: deprecated_member_use
                       groupValue: motivoSeleccionado,
-                      activeColor: const Color(0xFFEF4444),
+                      activeColor: AppColors.danger,
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: Text(
@@ -428,8 +428,8 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFEF4444),
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.danger,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 ),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text(
@@ -622,8 +622,8 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: esActiva
-                                        ? const Color(0xFFE11D48)
-                                        : const Color(0xFF0284C7),
+                                        ? AppColors.danger
+                                        : AppColors.info,
                                     borderRadius: BorderRadius.circular(6),
                                     boxShadow: const [
                                       BoxShadow(
@@ -647,8 +647,8 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                                 Icon(
                                   Icons.location_on,
                                   color: esActiva
-                                      ? const Color(0xFFE11D48)
-                                      : const Color(0xFF0284C7),
+                                      ? AppColors.danger
+                                      : AppColors.info,
                                   size: 26,
                                 ),
                               ],
@@ -664,7 +664,7 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                             height: 50,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0284C7),
+                                color: AppColors.info,
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: AppColors.text,
@@ -725,9 +725,9 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.local_shipping,
-                                color: Color(0xFF60A5FA),
+                                color: AppColors.info,
                                 size: 22,
                               ),
                             ),
@@ -766,9 +766,9 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                           children: [
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.route,
-                                  color: Color(0xFF34D399),
+                                  color: AppColors.success,
                                   size: 16,
                                 ),
                                 const SizedBox(width: 6),
@@ -778,8 +778,8 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                                       : _distanciaRestanteKm <= 0.05
                                       ? '¡Has llegado al destino!'
                                       : '${_distanciaRestanteKm.toStringAsFixed(1)} km restantes',
-                                  style: const TextStyle(
-                                    color: Color(0xFF34D399),
+                                  style: TextStyle(
+                                    color: AppColors.success,
                                     fontWeight: FontWeight.w600,
                                     fontSize: 13,
                                   ),
@@ -878,7 +878,7 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -906,16 +906,16 @@ class _NavegacionDestinoScreenState extends State<NavegacionDestinoScreen> {
                         height: 42,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFEF4444),
-                            side: const BorderSide(color: Color(0xFFEF4444)),
+                            foregroundColor: AppColors.danger,
+                            side: BorderSide(color: AppColors.danger),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.cancel_outlined,
                             size: 16,
-                            color: Color(0xFFEF4444),
+                            color: AppColors.danger,
                           ),
                           label: const Text(
                             'Reportar Parada Fallida',

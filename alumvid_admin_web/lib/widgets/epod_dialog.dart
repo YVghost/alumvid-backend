@@ -209,7 +209,7 @@ class EpodDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF161F30),
+                  color: AppTheme.surfaceCardHover,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(

@@ -554,7 +554,7 @@ class _KanbanViewState extends State<KanbanView> {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(0xFF131D2E),
+        color: AppTheme.surfaceCardHover,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: p.hasAlertaDesviacion

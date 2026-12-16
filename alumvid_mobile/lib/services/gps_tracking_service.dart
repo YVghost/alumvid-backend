@@ -69,7 +69,11 @@ class GpsTrackingService {
       }
       final routes = await Api.get('/api/v1/logistica/rutas') as List;
       final active = routes
-          .where((r) => r['choferId'] == '$_user' && (r['estado'] == 'EN_CURSO' || r['returnPending']==true))
+          .where(
+            (r) =>
+                r['choferId'] == '$_user' &&
+                (r['estado'] == 'EN_CURSO' || r['returnPending'] == true),
+          )
           .toList();
       if (active.isEmpty) {
         await _stream?.cancel();
@@ -114,14 +118,14 @@ class GpsTrackingService {
         _stream = null;
         _route = null;
         _dispatch = null;
-        status.value = 'GPS detenido por cambio de sesion o permisos';
+        status.value = 'GPS detenido por cambio de sesión o permisos';
       } else {
         status.value =
-            'Sin conexion / ${_queue.length} observaciones GPS pendientes';
+            'Sin conexión / ${_queue.length} observaciones GPS pendientes';
       }
     } catch (_) {
       status.value =
-          'Sin conexion / ${_queue.length} observaciones GPS pendientes';
+          'Sin conexión / ${_queue.length} observaciones GPS pendientes';
     } finally {
       _working = false;
     }
@@ -139,7 +143,7 @@ class GpsTrackingService {
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      status.value = 'GPS sin permiso: habilitalo en ajustes';
+      status.value = 'GPS sin permiso: habilítalo en los ajustes del teléfono';
       return;
     }
     final LocationSettings settings =
@@ -162,7 +166,7 @@ class GpsTrackingService {
     _stream = Geolocator.getPositionStream(locationSettings: settings).listen(
       _observe,
       onError: (_) {
-        status.value = 'Sin senal GPS; no se inventan posiciones';
+        status.value = 'Sin señal GPS; no se inventan posiciones';
       },
     );
   }
@@ -221,7 +225,7 @@ class GpsTrackingService {
           accepted.add('${item['id']}');
           await prefs.setString('gps_review_$user', jsonEncode(quarantine));
           status.value =
-              '${quarantine.length} observaciones GPS requieren revision; se conservan en el dispositivo';
+              '${quarantine.length} observaciones GPS requieren revisión; se conservan en el dispositivo';
         }
       }
     }

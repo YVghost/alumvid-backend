@@ -113,7 +113,7 @@ void main() {
   testWidgets('Appearance is only inside account settings', (t) async {
     await open(t, session('ADMINISTRADOR', master: true));
     expect(find.byType(SelectorTema), findsNothing);
-    await t.tap(find.byTooltip('Perfil y configuracion'));
+    await t.tap(find.byTooltip('Perfil y configuración'));
     await t.pumpAndSettle();
     expect(find.byType(SelectorTema), findsOneWidget);
     expect(find.text('Auto'), findsOneWidget);

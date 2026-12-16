@@ -40,8 +40,9 @@ class UsuariosModulo extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Usuarios'),
+        appBar: barraModulo(
+          context,
+          titulo: 'Usuarios',
           bottom: const TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,

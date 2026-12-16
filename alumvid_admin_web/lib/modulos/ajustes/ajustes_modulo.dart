@@ -1,3 +1,4 @@
+import '../../shared/adaptable.dart';
 import 'package:flutter/material.dart';
 import '../../services/api_negocio.dart';
 import '../../shared/permisos.dart';
@@ -396,8 +397,9 @@ class _AjustesModuloState extends State<AjustesModulo> {
   Widget build(BuildContext context) {
     if (!_allowed) return const Center(child: Text('Sin acceso a ajustes'));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Solicitudes de ajuste'),
+      appBar: barraModulo(
+        context,
+        titulo: 'Solicitudes de ajuste',
         actions: [
           IconButton(
             onPressed: _working

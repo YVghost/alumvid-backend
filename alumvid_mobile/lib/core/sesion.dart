@@ -52,7 +52,7 @@ enum Modulo {
     'VENDEDOR',
     'BODEGUERO',
   }),
-  catalogo('Catalogo', Icons.category_outlined, Icons.category, {'ADMINISTRADOR','VENDEDOR','BODEGUERO','CHOFER'}),
+  catalogo('Catálogo', Icons.category_outlined, Icons.category, {'ADMINISTRADOR','VENDEDOR','BODEGUERO','CHOFER'}),
   compras('Compras', Icons.shopping_cart_outlined, Icons.shopping_cart, {'ADMINISTRADOR','VENDEDOR','BODEGUERO'}),
   flota('Flota', Icons.airport_shuttle_outlined, Icons.airport_shuttle, {'ADMINISTRADOR','BODEGUERO','CHOFER'}),
   ajustes('Ajustes', Icons.fact_check_outlined, Icons.fact_check, {

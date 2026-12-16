@@ -36,15 +36,16 @@ class PedidosModulo extends StatelessWidget {
 
     if (!permisos.vende) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Pedidos')),
+        appBar: barraModulo(context, titulo: 'Pedidos'),
         body: ListaPedidos(permisos: permisos),
       );
     }
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Pedidos'),
+        appBar: barraModulo(
+          context,
+          titulo: 'Pedidos',
           bottom: const TabBar(
             tabAlignment: TabAlignment.start,
             isScrollable: true,

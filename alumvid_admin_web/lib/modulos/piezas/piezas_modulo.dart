@@ -18,7 +18,7 @@ class PiezasModulo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Piezas y retazos')),
+    appBar: barraModulo(context, titulo: 'Piezas y retazos'),
     body: BuscadorPiezas(permisos: permisos),
   );
 }

@@ -1,3 +1,4 @@
+import '../../shared/adaptable.dart';
 import 'package:flutter/material.dart';
 import '../../services/api_negocio.dart';
 import '../../shared/permisos.dart';
@@ -270,8 +271,9 @@ class _FlotaModuloState extends State<FlotaModulo> {
   Widget build(BuildContext context) {
     final user = widget.permisos.usuario;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Flota'),
+      appBar: barraModulo(
+        context,
+        titulo: 'Flota',
         actions: [
           IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
         ],
