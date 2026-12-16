@@ -1,3 +1,14 @@
+> Entrega de notificaciones 1.2.2-qa.1, compilacion 20261216.
+> Las APK se guardan en `apks/<version>+<compilacion>/` y no se sobrescriben.
+> Para produccion: `apks/1.2.2-qa.1+20261216/AlumVid-production-release.apk`.
+> Para pruebas locales: `apks/1.2.2-qa.1+20261216/AlumVid-local-debug.apk`.
+> Cada APK nueva incluye un `.manifest.json` con commit, servidor y SHA-256.
+> Las siete APK anteriores estan archivadas por su version real; la relacion
+> de rutas originales figura en `apks/historical-original-paths.json`.
+> Los nombres antiguos mencionados mas abajo son referencias historicas.
+> Instala la nueva release sobre la anterior, inicia sesion y permite avisos.
+> Prueba aprobar/rechazar con motivo desde la barra, con la app cerrada.
+
 > Actualizacion 11-12-2026: `AlumVid-centralizado-release.apk` y
 > `android/AlumVid.apk` son la misma APK 1.2.1-qa.1 (20261214), firmada con la
 > llave existente y conectada inicialmente a https://api.mateovghost.com.

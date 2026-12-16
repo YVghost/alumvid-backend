@@ -1,3 +1,23 @@
+# Actualizacion 16-12-2026: notificaciones y APK por version
+
+Despliegue verificado en Coolify: `nevkszsesm0yhn5lemr1fe1x`, commit
+`5d76802a5e7d256f9115cc0015e063015b3a8cc1`. Los 16 contenedores saludables;
+migracion V3 aplicada. Sin merge a main ni reinicializacion de datos comerciales.
+
+APK actual: `entrega-pruebas/apks/1.2.2-qa.1+20261216/AlumVid-production-release.apk`.
+Alternativa local en la misma carpeta. Siete APK anteriores conservadas por
+version, nueve artefactos en total. Cada entrega nueva lleva manifiesto y hash;
+el script rechaza sobrescribirla. Ver [informe de entrega](ENTREGA_NOTIFICACIONES_20261216.md).
+
+Pruebas: backend modificado 16/16, web 56/56, Android 25 correctas y dos omitidas;
+analisis limpio. Pendiente probar botones de la barra en telefono con la APK
+nueva y sesion vigente; durante la verificacion no habia un dispositivo propio
+con sesion activa. El aviso informativo se elimina al revisarlo en la API real.
+
+El contenido siguiente conserva entregas anteriores como historial.
+
+---
+
 ## Revision desplegada el 11-12-2026
 
 Backend y web en Coolify, commit `82a0da97fca1aa5bf8d0cce61b91794a95cec9c2`,
